@@ -92,13 +92,11 @@ it('points every README anchor at a heading that exists', function (): void {
     );
     $anchors = array_map(fn (string $anchor): string => str_replace(' ', '-', $anchor), $anchors);
 
-    // Check each in-page link
+    // Collect each in-page link
     preg_match_all('/\]\(#([a-z0-9-]+)\)/', readmeText(), $links);
 
-    foreach ($links[1] as $link) {
-        // Expect a heading to carry that anchor
-        expect($anchors)->toContain($link);
-    }
+    // Expect no link whose anchor no heading carries, which also holds for a README with no in-page link
+    expect(array_values(array_diff($links[1], $anchors)))->toBe([]);
 });
 
 it('links the files it points readers to, and they exist', function (): void {
