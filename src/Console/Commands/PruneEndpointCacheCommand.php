@@ -35,7 +35,7 @@ use UAMSWeb\Aether\ClinicalApis\Http\EndpointCacheStore;
 final class PruneEndpointCacheCommand extends Command
 {
     /**
-     * Rows deleted in one statement on the database store.
+     * Rows read and deleted at a time on the database store.
      */
     private const int DELETE_CHUNK = 500;
 
@@ -71,7 +71,10 @@ final class PruneEndpointCacheCommand extends Command
      *
      * The rows are found with `LIKE` and checked again in PHP, so a `_` or `%`
      * in the store's prefix, or a database that compares without case, can only
-     * widen the query, never delete a row outside the prefix.
+     * widen the query, never delete a row outside the prefix. They are read a
+     * page at a time in key order, so a long backlog is never held whole, and
+     * each delete repeats the expiry condition, so a row a request cached again
+     * since it was read is kept.
      *
      * @param  DatabaseStore  $store  The store.
      * @param  Config  $config  The cache stores' configuration.
@@ -80,22 +83,33 @@ final class PruneEndpointCacheCommand extends Command
      */
     private function pruneDatabase(DatabaseStore $store, Config $config, string $name): int
     {
-        // Find the endpoints' expired rows
         $table = $config->string("cache.stores.{$name}.table", 'cache');
         $prefix = $store->getPrefix().EndpointCacheStore::KEY_PREFIX;
-        $keys = $store->getConnection()->table($table)
-            ->where('expiration', '<=', Carbon::now()->getTimestamp())
-            ->where('key', 'like', $prefix.'%')
-            ->pluck('key')
-            ->filter(fn (mixed $key): bool => \is_string($key) && str_starts_with($key, $prefix))
-            ->values();
+        $now = Carbon::now()->getTimestamp();
+        $deleted = 0;
+        $after = null;
 
-        // Delete them in chunks, so no statement carries an unbounded list
-        foreach ($keys->chunk(self::DELETE_CHUNK) as $chunk) {
-            $store->getConnection()->table($table)->whereIn('key', $chunk->all())->delete();
-        }
+        // Read the expired rows under the prefix a page at a time, after the last key read
+        do {
+            $query = $store->getConnection()->table($table)
+                ->where('expiration', '<=', $now)
+                ->where('key', 'like', $prefix.'%');
+            if (\is_string($after)) {
+                $query->where('key', '>', $after);
+            }
 
-        $this->info(\sprintf('Deleted %d expired clinical API response(s) from the [%s] cache store.', $keys->count(), $name));
+            $page = $query->orderBy('key')->limit(self::DELETE_CHUNK)->pluck('key')->filter(fn (mixed $key): bool => \is_string($key));
+            $last = $page->last();
+            $after = \is_string($last) ? $last : null;
+
+            // Delete the page's rows that are the endpoints' and still expired
+            $keys = $page->filter(fn (string $key): bool => str_starts_with($key, $prefix))->values()->all();
+            if ($keys !== []) {
+                $deleted += $store->getConnection()->table($table)->whereIn('key', $keys)->where('expiration', '<=', $now)->delete();
+            }
+        } while ($page->count() === self::DELETE_CHUNK);
+
+        $this->info(\sprintf('Deleted %d expired clinical API response(s) from the [%s] cache store.', $deleted, $name));
 
         return self::SUCCESS;
     }
@@ -105,8 +119,11 @@ final class PruneEndpointCacheCommand extends Command
      *
      * A file holds its item's expiry as the first ten digits and no key, so a
      * file in a directory the rest of the application also writes to could be
-     * anyone's item: the application's default store, and a store sharing its
-     * directory with another configured store, are refused.
+     * anyone's item: the application's default store, and a store whose
+     * directory holds, or is held in, another configured file store's directory
+     * or lock directory, are refused. A file a request writes again between the
+     * expiry read and the delete is still deleted, which costs that request's
+     * successor one call to the handler.
      *
      * @param  FileStore  $store  The store.
      * @param  Config  $config  The cache stores' configuration.
@@ -122,12 +139,12 @@ final class PruneEndpointCacheCommand extends Command
             return self::FAILURE;
         }
 
-        // Refuse a directory another configured store also writes to
+        // Refuse a directory that overlaps one another configured store writes to
         $directory = $store->getDirectory();
         $sharedWith = $this->storesSharing($config, $name, $directory);
         if ($sharedWith !== []) {
             $this->error(\sprintf(
-                'The clinical API responses are kept in the [%s] file store, whose directory the [%s] store also uses, so its files cannot be told apart. Set CLINICAL_APIS_CACHE_STORE to a file store with a directory of its own.',
+                'The clinical API responses are kept in the [%s] file store, whose directory overlaps one the [%s] store also uses, so its files cannot be told apart. Set CLINICAL_APIS_CACHE_STORE to a file store with a directory of its own.',
                 $name,
                 implode('], [', $sharedWith),
             ));
@@ -152,12 +169,13 @@ final class PruneEndpointCacheCommand extends Command
     }
 
     /**
-     * The other configured file stores whose directory is the given one.
+     * The other configured file stores whose directory or lock directory is the
+     * given one, holds it, or is held in it.
      *
      * @param  Config  $config  The cache stores' configuration.
      * @param  string  $name  The endpoints' store, which is left out.
      * @param  string  $directory  The endpoints' store's directory.
-     * @return list<string> The names of the stores that share it.
+     * @return list<string> The names of the stores that overlap it.
      */
     private function storesSharing(Config $config, string $name, string $directory): array
     {
@@ -167,8 +185,12 @@ final class PruneEndpointCacheCommand extends Command
                 continue;
             }
 
-            if (\is_string($settings['path'] ?? null) && self::samePath($settings['path'], $directory)) {
-                $sharing[] = (string) $other;
+            foreach ([$settings['path'] ?? null, $settings['lock_path'] ?? null] as $path) {
+                if (\is_string($path) && self::overlaps($path, $directory)) {
+                    $sharing[] = (string) $other;
+
+                    break;
+                }
             }
         }
 
@@ -176,17 +198,36 @@ final class PruneEndpointCacheCommand extends Command
     }
 
     /**
-     * Whether two directory paths name the same directory, ignoring a trailing separator and the separator's kind.
+     * Whether one directory is the other or holds it.
+     *
+     * Each path is resolved through `realpath()` when it exists, so a symbolic
+     * link or a `..` names the directory it leads to, and compared with `/` as
+     * its separator, without a trailing one, and on Windows without case.
      *
      * @param  string  $one  A directory path.
      * @param  string  $other  Another directory path.
-     * @return bool True when they match.
+     * @return bool True when they are the same directory or one holds the other.
      */
-    private static function samePath(string $one, string $other): bool
+    private static function overlaps(string $one, string $other): bool
     {
-        $normalize = static fn (string $path): string => rtrim(str_replace('\\', '/', $path), '/');
+        $a = self::normalizedPath($one).'/';
+        $b = self::normalizedPath($other).'/';
 
-        return $normalize($one) === $normalize($other);
+        return str_starts_with($a, $b) || str_starts_with($b, $a);
+    }
+
+    /**
+     * A directory path resolved and written one way, for comparing.
+     *
+     * @param  string  $path  A directory path.
+     * @return string The path, resolved where it exists, with `/` separators and no trailing one.
+     */
+    private static function normalizedPath(string $path): string
+    {
+        $resolved = realpath($path);
+        $normalized = rtrim(str_replace('\\', '/', \is_string($resolved) ? $resolved : $path), '/');
+
+        return PHP_OS_FAMILY === 'Windows' ? strtolower($normalized) : $normalized;
     }
 
     /**

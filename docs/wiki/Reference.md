@@ -129,7 +129,7 @@ What it deletes depends on the store `cache_store` names:
 | Store | What the command does |
 | --- | --- |
 | database | Deletes the expired rows whose key begins with the store's prefix and `clinical_apis:`. The table can be shared with the rest of the application. |
-| file | Deletes the expired files of a store the endpoints have to themselves. A file does not record its key, so the command fails, naming the reason, on the application's default store or on a store whose directory another configured store uses. |
+| file | Deletes the expired files of a store the endpoints have to themselves. A file does not record its key, so the command fails, naming the reason, on the application's default store or on a store whose directory is, holds or sits inside another configured file store's directory or lock directory. |
 | any other | Prints that the store drops expired items itself, and exits `0`. |
 
 On the file store, give the responses a store of their own in `config/cache.php` and name it in `CLINICAL_APIS_CACHE_STORE`:

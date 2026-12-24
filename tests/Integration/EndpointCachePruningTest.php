@@ -192,9 +192,23 @@ it('refuses a file store whose directory another configured store uses, naming i
     $status = Artisan::call('clinical-apis:cache-prune');
 
     expect($status)->toBe(1)
-        ->and(Artisan::output())->toContain('whose directory the [clinical_apis_twin] store also uses')
+        ->and(Artisan::output())->toContain('whose directory overlaps one the [clinical_apis_twin] store also uses')
         ->not->toContain('clinical_apis_elsewhere');
 });
+
+it("refuses a file store whose directory holds, or is held in, another store's directory or lock directory", function (string $setting, string $relative): void {
+    $other = $relative === '..' ? dirname(pruningDirectory()) : pruningDirectory().'/'.$relative;
+    config()->set('cache.stores.clinical_apis_neighbor', ['driver' => 'file', 'path' => sys_get_temp_dir().'/clinical-apis-elsewhere-'.uniqid('', true), $setting => $other]);
+    config()->set('clinical_apis.cache_store', 'clinical_apis_files');
+
+    pruningCommand()
+        ->expectsOutputToContain('whose directory overlaps one the [clinical_apis_neighbor] store also uses')
+        ->assertFailed();
+})->with([
+    'a store inside it' => ['path', 'data'],
+    'a store holding it' => ['path', '..'],
+    'a lock directory inside it' => ['lock_path', 'locks'],
+]);
 
 it('deletes only the expired endpoint rows from a shared database store', function (): void {
     pruningCreateTable();
