@@ -85,3 +85,13 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 **Rejected.** Moving the provider settings under `clinical_apis` (for example `clinical_apis.sets.providers.*`): every site would have to rename its keys and variables in step with the move, for no change in behavior. Naming the config file after the add-on's handle (`aether-clinical-apis`), which Statamic would merge on its own: the ticket names `clinical_apis` as the key the endpoint sets read, so the provider merges and publishes the file itself.
 
 **Companion.** None.
+
+## 2026-12-23: `config.platform` declares `ext-gd` (#4)
+
+**Decision.** `composer.json` declares `ext-gd` in `config.platform`, beside the PHP pin, so Composer installs the lock on a PHP without the `gd` extension.
+
+**Why.** `uams-web/aether-clinical` pulls in `maatwebsite/excel`, whose `phpoffice/phpspreadsheet` and `phpoffice/wmf` require `ext-gd`. The chain's `pest` job on `windows-latest` installs PHP through `setup-php` with no extension list, and that PHP has no `gd`, so `composer install` refused the lock and the job failed before Pest ran. Nothing this add-on runs or tests reads a spreadsheet or an image through `gd`. `config.platform` applies only to this repository's own installs: a host that requires the add-on resolves against its own PHP.
+
+**Rejected.** Dropping the Windows Pest leg, which would undo the entry above on Pest running on Windows. Installing `gd` on the runner, which needs an extensions input the chain does not have yet (`UAMS-Web/uams-ci-workflows`, filed with this change); when it has one, this entry is replaced by that input.
+
+**Companion.** None.
