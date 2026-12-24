@@ -34,6 +34,15 @@ final readonly class EndpointDefinition
     public array $watches;
 
     /**
+     * The keys the endpoint's payload may hold, as a tree: a key maps to null
+     * when its value is a scalar or a list of scalars, and to its own tree when
+     * its value is an object or a list of objects. Null when not declared.
+     *
+     * @var array<string, mixed>|null
+     */
+    public ?array $allowedKeys;
+
+    /**
      * Describe an endpoint.
      *
      * @param  string  $key  A unique key, also the route name's suffix, such as `find-a-doc.providers.index`.
@@ -48,8 +57,9 @@ final readonly class EndpointDefinition
      * @param  DateTimeInterface|bool  $deprecated  False while current; true, or the moment it was deprecated, once deprecated.
      * @param  ?DateTimeInterface  $sunset  When a deprecated endpoint stops answering, if that is known.
      * @param  array<array-key, mixed>  $watches  The handles of the collections the endpoint reads; saving, deleting or reaching the scheduled date of one of their entries clears its cached responses.
+     * @param  ?array<array-key, mixed>  $allowedKeys  The keys the payload may hold, for the contract tests: `'name'` for a scalar or a list of scalars, `'name' => [...]` for an object or a list of objects with those keys; null when not declared.
      *
-     * @throws InvalidArgumentException When a segment, the action, the throttle, the cache time or a watched handle is not usable, or a sunset is set on an endpoint that is not deprecated.
+     * @throws InvalidArgumentException When a segment, the action, the throttle, the cache time, a watched handle or the allowed keys are not usable, or a sunset is set on an endpoint that is not deprecated.
      */
     public function __construct(
         public string $key,
@@ -64,6 +74,7 @@ final readonly class EndpointDefinition
         public DateTimeInterface|bool $deprecated = false,
         public ?DateTimeInterface $sunset = null,
         array $watches = [],
+        ?array $allowedKeys = null,
     ) {
         // Refuse a key that cannot name a route
         if (trim($key) === '') {
@@ -117,6 +128,40 @@ final readonly class EndpointDefinition
         $this->method = strtoupper($method);
         $this->path = trim($path, '/');
         $this->watches = $handles;
+        $this->allowedKeys = $allowedKeys === null ? null : self::allowedKeyTree($key, $allowedKeys, '');
+    }
+
+    /**
+     * Turn a declared list of allowed keys into a tree, refusing what it cannot read.
+     *
+     * The contract assertions read a list given to them directly the same way.
+     *
+     * @param  string  $key  The endpoint's key, for the message.
+     * @param  array<array-key, mixed>  $declared  The declared keys at one depth.
+     * @param  string  $path  Where in the payload this depth is, for the message; empty at the top.
+     * @return array<string, mixed> Each key mapped to null, or to the tree of its object's keys.
+     *
+     * @throws InvalidArgumentException When an entry is neither a key name nor a key name with a list, or a key is declared twice.
+     */
+    public static function allowedKeyTree(string $key, array $declared, string $path): array
+    {
+        $tree = [];
+        foreach ($declared as $name => $children) {
+            // A list entry names a key with no keys of its own; a named entry, a key with its object's keys
+            [$name, $children] = \is_int($name) ? [$children, null] : [$name, $children];
+            $where = $path === '' ? 'at the top level' : "under [{$path}]";
+            if (! \is_string($name) || $name === '' || ($children !== null && ! \is_array($children))) {
+                throw new InvalidArgumentException("The clinical API endpoint [{$key}] declares an allowed key {$where} that is neither a key name nor a key name with a list of its keys.");
+            }
+
+            if (\array_key_exists($name, $tree)) {
+                throw new InvalidArgumentException("The clinical API endpoint [{$key}] declares the allowed key [{$name}] twice {$where}.");
+            }
+
+            $tree[$name] = $children === null ? null : self::allowedKeyTree($key, $children, $path === '' ? $name : "{$path}.{$name}");
+        }
+
+        return $tree;
     }
 
     /**

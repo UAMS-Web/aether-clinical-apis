@@ -40,6 +40,7 @@ final class HostFixtureServiceProvider extends ServiceProvider
             description: 'Echoes its id.',
             throttlePerMinute: 7,
             cacheTtl: 30,
+            allowedKeys: ['echo'],
         ));
 
         // An endpoint that inherits the configured defaults
