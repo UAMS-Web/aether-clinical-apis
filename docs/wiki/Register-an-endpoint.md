@@ -84,7 +84,7 @@ final class ClinicApiServiceProvider extends ServiceProvider
 List the provider in the host's `bootstrap/providers.php` if it is a new one. `php artisan clinical-apis:list` now shows the endpoint, and a request answers:
 
 ```json
-{"version": "v1", "data": [{"id": "a1", "slug": "main", "title": "Main Clinic", "city": "Little Rock"}]}
+{"version": "v1", "data": [{"id": "a1", "slug": "main-clinic", "title": "Main Clinic", "city": "Little Rock"}]}
 ```
 
 **The envelope.** Every endpoint answers `{"version": ..., "data": ...}`, with the definition's version and the handler's payload; an error answers `{"message": ...}` with its status. Neither is configurable, so every endpoint reads the same to the app.
@@ -95,6 +95,7 @@ List the provider in the host's `bootstrap/providers.php` if it is a new one. `p
 
 The app cannot be updated with the site, so a host's tests should fail before a payload change reaches it. `allowedKeys` above declares the keys the payload may hold; a test asserts the response against it, against the add-on's denylist of personal-data keys, and against a snapshot of its shape:
 
+<!-- guide-contract-test -->
 ```php
 <?php
 

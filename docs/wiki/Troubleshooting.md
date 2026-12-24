@@ -19,9 +19,9 @@ The clinical API endpoint [clinics.locations.index] GET v2/clinics/locations reu
 
 ## An endpoint's URL answers the site's page, or a 404
 
-**Cause:** the endpoint is not registered, so the request falls through to the site's routes. Either its provider is not loaded, or it registers too late, or the routes are cached from before it was added.
+**Cause:** the endpoint has no route, so the request falls through to the site's routes. Either it is not registered (its provider is not loaded, or it registers too late), or it is registered but the routes are cached from before it was added: with cached routes the add-on mounts nothing, and the cache keeps the endpoints that existed when it was made.
 
-**Fix:** run `php artisan clinical-apis:list`. If the endpoint is missing, list its provider in `bootstrap/providers.php` and register from `register()`. If it is listed, run `php artisan route:cache` again (or `route:clear`), since cached routes keep the endpoints that existed when they were cached.
+**Fix:** run `php artisan clinical-apis:list`. If the endpoint is missing, list its provider in `bootstrap/providers.php` and register from `register()`. If it is listed, run `php artisan route:cache` again, or `route:clear`.
 
 ## An endpoint answers data that has since changed
 

@@ -73,12 +73,29 @@ it('answers a saved change at once, as the watched collection clears the cache',
     $this->getJson('/api/v1/clinics/locations')->assertJsonCount(2, 'data');
 });
 
-it('passes the contract test the guide shows', function (): void {
-    guideLocation('a1', 'Main Clinic', 'Little Rock');
-    $snapshot = $this->snapshotDirectory.'/clinic-locations.json';
-    $response = $this->getJson('/api/v1/clinics/locations')->assertOk();
+it('shows a contract test whose imports exist and whose syntax parses', function (): void {
+    $source = guideContractTest();
+    preg_match_all('/^use ([\w\\\\]+);/m', $source, $imports);
 
-    $this->assertClinicalApiAllowedKeys($response, 'clinics.locations.index');
-    expect(fn () => $this->assertClinicalApiMatchesSnapshot($response, $snapshot))->toThrow('has been written');
-    $this->assertClinicalApiMatchesSnapshot($response, $snapshot);
+    // TOKEN_PARSE throws a ParseError on invalid syntax
+    expect(token_get_all($source, TOKEN_PARSE))->not->toBeEmpty()
+        ->and($imports[1])->toBe(['Tests\TestCase', AssertsClinicalApiContract::class])
+        ->and(trait_exists($imports[1][1]))->toBeTrue();
+});
+
+it("runs the guide's contract test: it writes the snapshot and fails, then passes", function (): void {
+    guideLocation('a1', 'Main Clinic', 'Little Rock');
+
+    // The test method's body, with its snapshot directory pointed at this test's own
+    $body = preg_replace('/\A.*?public function test_\w+\(\): void\R\s*\{\R(.*?)\R    \}\R\}\R?\z/s', '$1', guideContractTest());
+    $body = str_replace('__DIR__', var_export($this->snapshotDirectory, true), mustBeString($body, 'the test body'));
+
+    $run = fn (): mixed => eval($body);
+
+    expect($body)->toContain('$this->assertClinicalApiAllowedKeys(')
+        ->toContain('$this->assertClinicalApiMatchesSnapshot(')
+        ->and($run)->toThrow('has been written')
+        ->and(is_file($this->snapshotDirectory.'/snapshots/clinic-locations.json'))->toBeTrue();
+
+    $run();
 });

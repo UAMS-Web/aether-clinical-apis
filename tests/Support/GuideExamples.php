@@ -36,6 +36,17 @@ function guideExampleBlocks(): array
 }
 
 /**
+ * The guide's contract test, the PHP block the page marks with `<!-- guide-contract-test -->`.
+ */
+function guideContractTest(): string
+{
+    $page = mustBeString(file_get_contents(guidePage()), 'the guide page');
+    preg_match('/^<!-- guide-contract-test -->\R```php\R(.*?)^```$/ms', $page, $match);
+
+    return $match[1] ?? '';
+}
+
+/**
  * Load the guide's example classes once per process, and return their names.
  *
  * @return list<class-string> The classes, in page order.
@@ -58,10 +69,15 @@ function guideExampleClasses(): array
             $file = "{$directory}/{$index}.php";
             file_put_contents($file, $source);
             require $file;
+            unlink($file);
         }
 
         /** @var class-string $name */
         $classes[] = $name;
+    }
+
+    if (is_dir($directory)) {
+        rmdir($directory);
     }
 
     return $classes;

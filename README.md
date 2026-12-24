@@ -30,7 +30,7 @@ Laravel discovers the service provider through `extra.laravel.providers`.
 
 ## Configuration
 
-The add-on's defaults live in `config/clinical_apis.php`: the URL prefix every endpoint is served under (`api`), the requests a client may make each minute (60) and the cache time (300 seconds). Publish a copy to the host to change them:
+The add-on's defaults live in `config/clinical_apis.php`: the URL prefix every endpoint is served under (`api`), and, for an endpoint with no value of its own, the requests a client may make each minute (60) and the cache time (300 seconds). Publish a copy to the host to change them:
 
 ```bash
 php artisan vendor:publish --tag=aether-clinical-apis-config
