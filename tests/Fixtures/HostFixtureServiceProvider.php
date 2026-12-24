@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace UAMSWeb\Aether\ClinicalApis\Tests\Fixtures;
 
+use DateTimeImmutable;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use UAMSWeb\Aether\ClinicalApis\EndpointDefinition;
@@ -12,7 +13,7 @@ use UAMSWeb\Aether\ClinicalApis\Facades\ClinicalApi;
 /**
  * Stands for another package or the host in the Integration suite.
  *
- * It registers two endpoints from its own `register()`, as the registry asks,
+ * It registers the fixture endpoints from its own `register()`, as the registry asks,
  * and adds a greedy front-end route before the add-on boots, which the
  * endpoints must still come ahead of.
  */
@@ -49,6 +50,28 @@ final class HostFixtureServiceProvider extends ServiceProvider
             path: 'defaults/{id}',
             action: EchoController::class,
         ));
+
+        // A cached endpoint and an uncached one that count their handler's calls
+        ClinicalApi::register(new EndpointDefinition(key: 'fixture.cached', version: 'v1', set: 'fixture', path: 'cached/{id}', action: CountingController::class, cacheTtl: 60));
+        ClinicalApi::register(new EndpointDefinition(key: 'fixture.uncached', version: 'v1', set: 'fixture', path: 'uncached/{id}', action: CountingController::class, cacheTtl: 0));
+
+        // The same handler under another version, so the cache keys must differ by version
+        ClinicalApi::register(new EndpointDefinition(key: 'fixture.cached.v2', version: 'v2', set: 'fixture', path: 'cached/{id}', action: CountingController::class, cacheTtl: 60));
+
+        // An endpoint whose handler answers most records as missing
+        ClinicalApi::register(new EndpointDefinition(key: 'fixture.missing', version: 'v1', set: 'fixture', path: 'missing/{id}', action: MissingController::class, cacheTtl: 60));
+
+        // Deprecated endpoints: with a moment and a sunset, and with neither (whose handler can also answer missing)
+        ClinicalApi::register(new EndpointDefinition(
+            key: 'fixture.retiring',
+            version: 'v1',
+            set: 'fixture',
+            path: 'retiring/{id}',
+            action: EchoController::class,
+            deprecated: new DateTimeImmutable('2026-12-01T00:00:00Z'),
+            sunset: new DateTimeImmutable('2027-06-30T18:00:00-05:00'),
+        ));
+        ClinicalApi::register(new EndpointDefinition(key: 'fixture.deprecated', version: 'v1', set: 'fixture', path: 'deprecated/{id}', action: MissingController::class, cacheTtl: 0, deprecated: true));
 
         // A greedy front-end route, added before the add-on boots. It leaves `cp` alone,
         // so a Control Panel test in this suite still reaches Statamic, and `after`, so

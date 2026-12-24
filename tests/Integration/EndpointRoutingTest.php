@@ -7,6 +7,7 @@ use UAMSWeb\Aether\ClinicalApis\ClinicalApiRegistry;
 use UAMSWeb\Aether\ClinicalApis\EndpointDefinition;
 use UAMSWeb\Aether\ClinicalApis\Exceptions\EndpointRegistrationException;
 use UAMSWeb\Aether\ClinicalApis\Facades\ClinicalApi;
+use UAMSWeb\Aether\ClinicalApis\Http\Middleware\AcceptJson;
 use UAMSWeb\Aether\ClinicalApis\Tests\Fixtures\EchoController;
 use UAMSWeb\Aether\ClinicalApis\Tests\Fixtures\HostFixtureServiceProvider;
 use UAMSWeb\Aether\ClinicalApis\Tests\TestCase;
@@ -24,7 +25,7 @@ it('serves an endpoint another provider registered at {prefix}/{version}/{set}/{
     // Request the fixture endpoint and expect its own answer
     $this->getJson('/api/v1/fixture/echo/42')
         ->assertOk()
-        ->assertExactJson(['echo' => '42']);
+        ->assertExactJson(['version' => 'v1', 'data' => ['echo' => '42']]);
 });
 
 it('answers the endpoint ahead of greedy routes added before and after the add-on boots', function (): void {
@@ -40,7 +41,7 @@ it('answers the endpoint ahead of greedy routes added before and after the add-o
     // Expect the endpoint's exact body, which neither greedy route gives, at its URL
     $this->get('/api/v1/fixture/defaults/7')
         ->assertOk()
-        ->assertExactJson(['echo' => '7']);
+        ->assertExactJson(['version' => 'v1', 'data' => ['echo' => '7']]);
 });
 
 it('places every endpoint ahead of the greedy routes in match order', function (): void {
@@ -53,13 +54,14 @@ it('places every endpoint ahead of the greedy routes in match order', function (
 });
 
 it('throttles an endpoint at its own limit, and one without a limit at the configured default', function (): void {
-    expect(Route::getRoutes()->getByName('clinical-apis.fixture.echo')?->middleware())->toBe(['api', 'throttle:7,1'])
-        ->and(Route::getRoutes()->getByName('clinical-apis.fixture.defaults')?->middleware())->toBe(['api', 'throttle:60,1']);
+    expect(Route::getRoutes()->getByName('clinical-apis.fixture.echo')?->middleware())->toBe([AcceptJson::class, 'api', 'throttle:7,1'])
+        ->and(Route::getRoutes()->getByName('clinical-apis.fixture.defaults')?->middleware())->toBe([AcceptJson::class, 'api', 'throttle:60,1']);
 });
 
 it('gives an endpoint without its own cache time the configured default', function (): void {
-    expect(Route::getRoutes()->getByName('clinical-apis.fixture.echo')?->getAction('clinical_api'))->toBe(['key' => 'fixture.echo', 'cache_ttl' => 30])
-        ->and(Route::getRoutes()->getByName('clinical-apis.fixture.defaults')?->getAction('clinical_api'))->toBe(['key' => 'fixture.defaults', 'cache_ttl' => 300]);
+    // Expect each response to be cacheable for its endpoint's time: its own, or the configured default
+    $this->get('/api/v1/fixture/echo/1')->assertHeader('Cache-Control', 'max-age=30, public');
+    $this->get('/api/v1/fixture/defaults/1')->assertHeader('Cache-Control', 'max-age=300, public');
 });
 
 it("limits requests at the endpoint's throttle", function (): void {
@@ -75,7 +77,7 @@ it("limits requests at the endpoint's throttle", function (): void {
 it('resolves the facade and the container to the one registry the routes came from', function (): void {
     // Expect the fixture's two definitions in the shared registry
     expect(ClinicalApi::getFacadeRoot())->toBe(app(ClinicalApiRegistry::class))
-        ->and(collect(ClinicalApi::all())->map->key->all())->toBe(['fixture.echo', 'fixture.defaults']);
+        ->and(collect(ClinicalApi::all())->map->key->all())->toContain('fixture.echo', 'fixture.defaults');
 });
 
 it('refuses a definition registered after the endpoints were mounted', function (): void {

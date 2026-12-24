@@ -117,3 +117,13 @@ it("keeps a definition's own throttle and cache time, zero included", function (
 it('reads the route prefix without its slashes', function (): void {
     expect(clinicalApiRegistry(['route_prefix' => '/clinical/'])->prefix())->toBe('clinical');
 });
+
+it('finds a definition by its key, and nothing for an unknown key', function (): void {
+    // Register one definition
+    $registry = clinicalApiRegistry();
+    $definition = registryDefinition('set.items', 'items');
+    $registry->register($definition);
+
+    expect($registry->find('set.items'))->toBe($definition)
+        ->and($registry->find('set.other'))->toBeNull();
+});

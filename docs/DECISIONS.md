@@ -115,3 +115,14 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 **Rejected.** Mounting from `bootAddon()`, which Statamic runs from a `booted` callback, after the host's routes have loaded. Relying on load order alone without the reorder, which a provider registered before the add-on can defeat. Mounting from `$app->booted()` registered in `register()`, which runs after the providers boot but still depends on callback order and gains nothing over `boot()`.
 
 **Companion.** None.
+
+## 2026-12-24: One dispatcher answers every endpoint, with Laravel's error shape and RFC deprecation headers (#6)
+
+**Decision.** Every mounted endpoint's route is answered by `EndpointDispatcher`, which calls the definition's handler, wraps the data it returns as `{"version": ..., "data": ...}`, caches that data with `Cache::remember` under a key of set, version, endpoint key and a hash of the route parameters for the endpoint's cache time, and sets `Cache-Control: max-age=<seconds>, public` on a cached endpoint's response. A handler that returns a response instead of data is answered as it is and never cached. Errors are `{"message": "..."}`, from `EndpointResponse::notFound()`, `unavailable()` or `error()`, or from Laravel rendering a thrown exception; an `AcceptJson` middleware ahead of the `api` group makes every endpoint request ask for JSON so the rendering is never HTML. A definition takes `deprecated` (`true` or the moment) and `sunset`; responses carry `Deprecation` (`@<Unix time>` per RFC 9745, or `true`) and `Sunset` (an HTTP date per RFC 8594).
+
+**Why.** A dispatcher sees the handler's return value before Laravel turns it into a response, so it can cache data rather than a response object, tell data from an error, and wrap only data; a middleware sees only the finished response. `{"message": ...}` is what the provider endpoints in `uams-web/aether-clinical` already answer for a missing provider, through `abort(404)`, so the mobile app reads errors from ported and new endpoints alike. The dispatcher reads the cache time from the registry on each request, so the route action carries only the endpoint's key and a cached route list cannot hold a stale cache time.
+
+**Rejected.** A middleware wrapping each handler's response, which cannot tell a handler's own `JsonResponse` from data and would cache response objects. A new error envelope such as `{"version", "error": {...}}`, which would change what the app reads for the provider endpoints. Requiring a moment for `deprecated`, which RFC 9745's date-only header would need: the ticket asks only that a definition can be marked deprecated, so `true` sends the earlier draft's `Deprecation: true`.
+
+**Companion.** None.
+

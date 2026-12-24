@@ -89,6 +89,17 @@ final class ClinicalApiRegistry
     }
 
     /**
+     * The definition registered under a key.
+     *
+     * @param  string  $key  The endpoint's key.
+     * @return ?EndpointDefinition The definition, or null when none has the key.
+     */
+    public function find(string $key): ?EndpointDefinition
+    {
+        return $this->definitions[$key] ?? null;
+    }
+
+    /**
      * Refuse every later registration, once the definitions are mounted.
      */
     public function close(): void

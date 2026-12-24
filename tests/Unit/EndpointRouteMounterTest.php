@@ -10,6 +10,8 @@ use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
 use UAMSWeb\Aether\ClinicalApis\ClinicalApiRegistry;
 use UAMSWeb\Aether\ClinicalApis\EndpointDefinition;
+use UAMSWeb\Aether\ClinicalApis\Http\EndpointDispatcher;
+use UAMSWeb\Aether\ClinicalApis\Http\Middleware\AcceptJson;
 use UAMSWeb\Aether\ClinicalApis\Routing\EndpointRouteMounter;
 use UAMSWeb\Aether\ClinicalApis\Tests\Fixtures\EchoController;
 
@@ -59,10 +61,10 @@ it('mounts each definition as a GET route under the prefix, named after its key'
         ->and($route->uri())->toBe('api/v1/set/items/{id}')
         ->and($route->methods())->toBe(['GET', 'HEAD'])
         ->and($route->getName())->toBe('clinical-apis.set.show')
-        ->and($route->getActionName())->toBe(EchoController::class);
+        ->and($route->getActionName())->toBe(EndpointDispatcher::class);
 });
 
-it('puts every endpoint behind the api group and its resolved throttle', function (): void {
+it('puts every endpoint behind the JSON middleware, the api group and its resolved throttle', function (): void {
     // Register one endpoint with its own throttle and one without
     [$router, $registry, $container] = mounterFixture();
     $registry->register(new EndpointDefinition(key: 'own', version: 'v1', set: 'set', path: 'own', action: EchoController::class, throttlePerMinute: 9));
@@ -71,22 +73,20 @@ it('puts every endpoint behind the api group and its resolved throttle', functio
 
     // Expect the group and the throttle each resolves to
     [$own, $inherited] = $router->getRoutes()->getRoutes();
-    expect($own->middleware())->toBe(['api', 'throttle:9,1'])
-        ->and($inherited->middleware())->toBe(['api', 'throttle:60,1']);
+    expect($own->middleware())->toBe([AcceptJson::class, 'api', 'throttle:9,1'])
+        ->and($inherited->middleware())->toBe([AcceptJson::class, 'api', 'throttle:60,1']);
 });
 
-it('records the key and resolved cache time on the route action', function (): void {
-    // Register one endpoint that turns caching off and one that inherits the default
+it('answers every endpoint with the dispatcher and records its key on the route action', function (): void {
+    // Register one endpoint and mount it
     [$router, $registry, $container] = mounterFixture();
-    $registry->register(new EndpointDefinition(key: 'off', version: 'v1', set: 'set', path: 'off', action: EchoController::class, cacheTtl: 0));
-    $registry->register(new EndpointDefinition(key: 'default', version: 'v1', set: 'set', path: 'default', action: EchoController::class));
+    $registry->register(new EndpointDefinition(key: 'set.items', version: 'v1', set: 'set', path: 'items', action: EchoController::class, cacheTtl: 0));
     new EndpointRouteMounter($router, $registry, $container)->mount();
 
-    // Expect each route to carry its key and cache time beside Laravel's own action keys
-    [$off, $default] = $router->getRoutes()->getRoutes();
-    expect($off->getAction('clinical_api'))->toBe(['key' => 'off', 'cache_ttl' => 0])
-        ->and($default->getAction('clinical_api'))->toBe(['key' => 'default', 'cache_ttl' => 300])
-        ->and($off->getAction('uses'))->toBe(EchoController::class.'@__invoke');
+    // Expect the dispatcher as the action, with the key beside Laravel's own action keys
+    $route = $router->getRoutes()->getRoutes()[0];
+    expect($route->getAction('clinical_api'))->toBe(['key' => 'set.items'])
+        ->and($route->getAction('uses'))->toBe(EndpointDispatcher::class.'@__invoke');
 });
 
 it('moves the endpoints ahead of the routes registered before them, keeping each group in order', function (): void {
