@@ -1,0 +1,152 @@
+[
+    {
+        "_links": {
+            "collection": [
+                {
+                    "href": "string"
+                }
+            ],
+            "self": [
+                {
+                    "href": "string"
+                }
+            ]
+        },
+        "academic_admin_title": [],
+        "academic_title": [],
+        "acf": [],
+        "affiliation": [],
+        "author": "number",
+        "class_list": [
+            "string"
+        ],
+        "clinical_admin_title": [],
+        "clinical_title": [],
+        "date": "string",
+        "date_gmt": "string",
+        "featured_media": "number",
+        "guid": {
+            "rendered": "string"
+        },
+        "id": "number",
+        "institute_affiliation": [],
+        "language": [],
+        "link": "string",
+        "medical_degree": [],
+        "modified": "string",
+        "modified_gmt": "string",
+        "patient_type": [],
+        "portal": [],
+        "provider_meta": {
+            "physician_academic_bio": "string",
+            "physician_accepting_new_patients": "string",
+            "physician_associations": "string",
+            "physician_boards": "string",
+            "physician_clinical_bio": "string",
+            "physician_clinical_focus": "string",
+            "physician_conditions": {
+                "{id}": {
+                    "link": "string",
+                    "slug": "string",
+                    "title": "string"
+                }
+            },
+            "physician_conditions_list": "string",
+            "physician_education": [
+                {
+                    "degree": "string",
+                    "description": "string",
+                    "school": "string",
+                    "specialty": "string",
+                    "type": "string"
+                }
+            ],
+            "physician_eligible_appointments": "string",
+            "physician_expertise": {
+                "{id}": {
+                    "link": "string",
+                    "slug": "string",
+                    "title": "string"
+                }
+            },
+            "physician_expertise_list": "string",
+            "physician_faculty_appointment": [
+                {
+                    "department": "string",
+                    "title": "string"
+                }
+            ],
+            "physician_first_name": "string",
+            "physician_full_name": "string",
+            "physician_gender": "string",
+            "physician_hidden": "bool",
+            "physician_languages": "string",
+            "physician_last_name": "string",
+            "physician_locations": {
+                "{id}": {
+                    "link": "string",
+                    "location_clinic_phone": "string",
+                    "location_directions": "string",
+                    "location_lat": "number",
+                    "location_lng": "number",
+                    "location_new_appointments_phone": "string",
+                    "location_new_appointments_phonetext": "string",
+                    "location_phone_text": "string",
+                    "location_return_appointments_phone": "string",
+                    "location_return_appointments_phone_text": "string",
+                    "locations_phone_title": "string",
+                    "slug": "string",
+                    "title": "string"
+                }
+            },
+            "physician_middle_name": "string",
+            "physician_npi": "string",
+            "physician_patient_types": "string",
+            "physician_photo": "string",
+            "physician_portal": {
+                "content": "string",
+                "name": "string",
+                "url": {
+                    "target": "string",
+                    "title": "string",
+                    "url": "string"
+                }
+            },
+            "physician_pubmed": {
+                "{id}": {
+                    "information": "string"
+                }
+            },
+            "physician_pubmed_author_id": "string",
+            "physician_pubmed_count": "string",
+            "physician_referral_required": "string",
+            "physician_research_bio": "string",
+            "physician_research_interests": "string",
+            "physician_research_profiles_link": "string",
+            "physician_residency_program": "string",
+            "physician_second_opinion": "string",
+            "physician_service_line": "string",
+            "physician_short_clinical_bio": "string",
+            "physician_thumbnail": "string",
+            "physician_title": "string",
+            "physician_treatments": {
+                "{id}": {
+                    "link": "string",
+                    "slug": "string",
+                    "title": "string"
+                }
+            },
+            "physician_treatments_list": "string",
+            "physician_youtube_link": "string",
+            "provider_podcast": "string"
+        },
+        "service_line": [],
+        "slug": "string",
+        "status": "string",
+        "template": "string",
+        "title": {
+            "rendered": "string"
+        },
+        "type": "string"
+    }
+]

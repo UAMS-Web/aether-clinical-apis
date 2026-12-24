@@ -9,6 +9,8 @@ use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Contracts\Config\Repository as Config;
 use Statamic\Providers\AddonServiceProvider;
 use UAMSWeb\Aether\ClinicalApis\FindADoc\FindADocEndpoints;
+use UAMSWeb\Aether\ClinicalApis\FindADoc\WordPress\WordPressProviderEndpoints;
+use UAMSWeb\Aether\ClinicalApis\FindADoc\WordPress\WordPressProviderPosts;
 use UAMSWeb\Aether\ClinicalApis\Http\EndpointCacheGeneration;
 use UAMSWeb\Aether\ClinicalApis\Http\EndpointCacheStore;
 use UAMSWeb\Aether\ClinicalApis\Http\EndpointDispatcher;
@@ -72,7 +74,7 @@ class ServiceProvider extends AddonServiceProvider
         $this->mergeConfigFrom(self::FIND_A_DOC_CONFIG_FILE, 'find_a_doc_api');
 
         // Keep the endpoints' responses and cache generations in the configured store
-        $this->app->when([EndpointDispatcher::class, EndpointCacheGeneration::class])
+        $this->app->when([EndpointDispatcher::class, EndpointCacheGeneration::class, WordPressProviderPosts::class])
             ->needs(Cache::class)
             ->give(fn (): Cache => $this->app->make(CacheFactory::class)->store(EndpointCacheStore::name($this->app->make(Config::class))));
     }
@@ -99,6 +101,7 @@ class ServiceProvider extends AddonServiceProvider
     {
         // Register the add-on's own endpoint sets, then mount every endpoint, unless the route cache already holds them, and close the registry
         $this->registerFindADocEndpoints();
+        $this->registerWordPressProviderEndpoints();
         $this->app->make(EndpointRouteMounter::class)->mount();
         $this->app->make(ClinicalApiRegistry::class)->close();
 
@@ -124,6 +127,20 @@ class ServiceProvider extends AddonServiceProvider
         // Register the index and show endpoints
         $registry = $this->app->make(ClinicalApiRegistry::class);
         foreach (FindADocEndpoints::definitions($this->app->make('config')) as $definition) {
+            $registry->register($definition);
+        }
+    }
+
+    /**
+     * Register the temporary WordPress-shaped provider endpoints.
+     *
+     * They are served at the WordPress REST paths, which no other route uses, so
+     * they are registered whichever add-on serves the Find a Doc set.
+     */
+    private function registerWordPressProviderEndpoints(): void
+    {
+        $registry = $this->app->make(ClinicalApiRegistry::class);
+        foreach (WordPressProviderEndpoints::definitions($this->app->make('config')) as $definition) {
             $registry->register($definition);
         }
     }

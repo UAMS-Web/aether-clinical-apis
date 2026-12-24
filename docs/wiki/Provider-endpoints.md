@@ -49,7 +49,7 @@ The payload names each field it answers and never passes the entry through, so a
 - contact details: email, telephone and fax;
 - gender, hometown, death fields, and the human-resources and separation fields.
 
-The add-on's contract assertions refuse `npi`, `email`, `telephone`, `epic_ser_id`, `uams_workday_id` and `gender` at any depth in any endpoint's payload; see [Contract tests](Reference.md#contract-tests).
+The add-on's contract assertions refuse `npi`, `email`, `telephone`, `epic_ser_id`, `uams_workday_id` and `gender` at any depth in any endpoint's payload; see [Contract tests](Reference.md#contract-tests). The temporary [WordPress provider endpoints](WordPress-provider-endpoints.md) carry the NPI and gender, as WordPress does.
 
 ## Settings
 

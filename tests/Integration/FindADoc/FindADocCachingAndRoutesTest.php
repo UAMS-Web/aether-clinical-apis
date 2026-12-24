@@ -9,11 +9,13 @@ use Illuminate\Support\Facades\Cache;
 use Statamic\Entries\Entry as EntryInstance;
 use Statamic\Facades\Entry;
 use UAMSWeb\Aether\ClinicalApis\ClinicalApiRegistry;
+use UAMSWeb\Aether\ClinicalApis\EndpointDefinition;
 use UAMSWeb\Aether\ClinicalApis\FindADoc\FindADocEndpoints;
 use UAMSWeb\Aether\ClinicalApis\FindADoc\FindADocProviderRepository;
 use UAMSWeb\Aether\ClinicalApis\FindADoc\ProviderIndexEndpoint;
 use UAMSWeb\Aether\ClinicalApis\FindADoc\ProviderPayloadTransformer;
 use UAMSWeb\Aether\ClinicalApis\FindADoc\ProviderShowEndpoint;
+use UAMSWeb\Aether\ClinicalApis\FindADoc\WordPress\WordPressProviderEndpoints;
 use UAMSWeb\Aether\ClinicalApis\Http\EndpointCacheGeneration;
 use UAMSWeb\Aether\ClinicalApis\Http\EndpointCacheKey;
 use UAMSWeb\Aether\ClinicalApis\ServiceProvider;
@@ -25,6 +27,7 @@ covers(
     ProviderPayloadTransformer::class,
     ProviderIndexEndpoint::class,
     ProviderShowEndpoint::class,
+    WordPressProviderEndpoints::class,
 );
 
 /**
@@ -115,7 +118,8 @@ it('reads the version, cache time and rate limit from the configuration', functi
     expect([$index->version, $index->cacheTtl, $index->throttlePerMinute])->toBe([$version, $ttl, $rateLimit])
         ->and([$show->version, $show->cacheTtl, $show->throttlePerMinute])->toBe([$version, 0, $rateLimit])
         ->and([$index->uri(), $show->uri()])->toBe(["{$version}/find-a-doc/providers", "{$version}/find-a-doc/providers/{provider}"])
-        ->and([$index->watches, $show->watches])->toBe([['people', 'clinical_locations', 'clinical_specializations'], ['people', 'clinical_locations', 'clinical_specializations']]);
+        ->and([$index->watches, $show->watches])->toBe([['people', 'clinical_locations', 'clinical_specializations'], ['people', 'clinical_locations', 'clinical_specializations']])
+        ->and(array_map(fn (EndpointDefinition $definition): ?int => $definition->throttlePerMinute, WordPressProviderEndpoints::definitions(new Repository(['find_a_doc_api' => $configured]))))->toBe([$rateLimit, $rateLimit]);
 })->with([
     'the shipped defaults' => [require dirname(__DIR__, 3).'/config/find_a_doc_api.php', 'v1', 300, 60],
     'set values' => [['version' => 'v2', 'index_cache_ttl' => 60, 'rate_limit_per_minute' => 5], 'v2', 60, 5],

@@ -55,3 +55,19 @@ it('lists every field of the provider payload, in the order the payload answers 
         ->and(providerPageFields())->toHaveCount(17)
         ->toBe(providerPayloadFields(is_array($data) ? $data : []));
 });
+
+it('names every provider_meta key on the WordPress provider endpoints page, in the order the payload answers them', function (): void {
+    fadApiPerson('p1', 'jane-doe', 'Jane', 'Doe');
+    $meta = mustBeArray($this->getJson('/wp-json/wp/v2/provider')->assertOk()->json('0.provider_meta'), 'provider_meta');
+
+    // Every key the plugin's get_provider_meta() can answer, including the lists left out when empty
+    $all = [...array_keys($meta), 'physician_education', 'physician_faculty_appointment', 'physician_academic_admin_role', 'physician_locations', 'physician_conditions', 'physician_treatments', 'physician_expertise', 'physician_pubmed'];
+
+    $page = mustBeString(file_get_contents(dirname(__DIR__, 3).'/docs/wiki/WordPress-provider-endpoints.md'), 'the WordPress provider endpoints page');
+    $section = mustBeString(preg_replace('/\A.*?^## `provider_meta`$(.*?)^## .*\z/ms', '$1', $page), 'the provider_meta section');
+    preg_match_all('/^\| ((?:`[a-z_]+`(?:, )?)+) \|/m', $section, $rows);
+    preg_match_all('/`([a-z_]+)`/', implode(' ', $rows[1]), $named);
+
+    expect($named[1])->toEqualCanonicalizing(array_values(array_unique($all)))
+        ->and(array_values(array_intersect($named[1], array_keys($meta))))->toBe(array_keys($meta));
+});

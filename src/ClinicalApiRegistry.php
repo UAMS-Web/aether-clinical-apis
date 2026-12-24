@@ -79,6 +79,31 @@ final class ClinicalApiRegistry
     }
 
     /**
+     * Refuse two definitions served at the same method and path below the prefix.
+     *
+     * `register()` compares definitions without the prefix, which a provider
+     * registering before this add-on cannot read yet, so an endpoint whose own
+     * route equals another's prefixed path passes it. The mounter calls this
+     * once every provider has registered, before any route is added, as Laravel
+     * would otherwise keep only the later of the two.
+     *
+     * @throws EndpointRegistrationException When two definitions are served at the same method and path.
+     */
+    public function refuseDuplicateServedPaths(): void
+    {
+        $prefix = $this->prefix();
+        $seen = [];
+        foreach ($this->definitions as $definition) {
+            $signature = $definition->servedSignature($prefix);
+            if (isset($seen[$signature])) {
+                throw EndpointRegistrationException::duplicateRoute($seen[$signature], $definition);
+            }
+
+            $seen[$signature] = $definition;
+        }
+    }
+
+    /**
      * Every registered definition, in registration order.
      *
      * @return list<EndpointDefinition> The definitions.

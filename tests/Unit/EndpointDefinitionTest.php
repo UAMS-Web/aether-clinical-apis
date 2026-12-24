@@ -156,3 +156,46 @@ it('refuses an allowed key declared twice, naming where', function (array $allow
     'as a scalar and an object' => [['id', 'id' => ['x']], '[id] twice at the top level'],
     'twice as a scalar, nested' => [['locations' => ['name', 'name']], '[name] twice under [locations]'],
 ]);
+
+it('wraps the response in the envelope and serves below the prefix unless told otherwise', function (): void {
+    expect(endpointDefinition())
+        ->envelope->toBeTrue()
+        ->route->toBeNull()
+        ->and(endpointDefinition()->servedPath('api'))->toBe('api/v1/my-set/items')
+        ->and(endpointDefinition()->servedPath(''))->toBe('v1/my-set/items');
+});
+
+it('serves an endpoint with its own route there, whatever the prefix, trimming its slashes', function (): void {
+    $definition = endpointDefinition(['route' => '/wp-json/wp/v2/provider/{id}/', 'envelope' => false]);
+
+    expect($definition)
+        ->envelope->toBeFalse()
+        ->route->toBe('wp-json/wp/v2/provider/{id}')
+        ->and($definition->servedPath('api'))->toBe('wp-json/wp/v2/provider/{id}')
+        ->and($definition->servedPath(''))->toBe('wp-json/wp/v2/provider/{id}')
+        ->and($definition->uri())->toBe('v1/my-set/items');
+});
+
+it('compares and names an endpoint with its own route by that route, apart from any URI below the prefix', function (): void {
+    expect(endpointDefinition(['route' => 'v1/my-set/items/{id}'])->signature())->toBe('GET /v1/my-set/items/{}')
+        ->not->toBe(endpointDefinition(['path' => 'items/{id}'])->signature())
+        ->and(endpointDefinition(['route' => 'wp-json/wp/v2/provider'])->describe())->toBe('[set.items] GET /wp-json/wp/v2/provider');
+});
+
+it('refuses a route that is not a path of URL segments and route parameters, naming it', function (string $route): void {
+    expect(fn (): EndpointDefinition => endpointDefinition(['route' => $route]))
+        ->toThrow(InvalidArgumentException::class, 'has the route ['.trim($route, '/').'], which is not a path of URL segments and route parameters.');
+})->with([
+    'empty' => ['/'],
+    'a space' => ['wp json/provider'],
+    'an empty segment' => ['wp-json//provider'],
+    'a query' => ['wp-json/provider?x=1'],
+    'an unclosed parameter' => ['wp-json/provider/{id'],
+    'a parameter inside a segment' => ['wp-json/provider-{id}'],
+]);
+
+it('compares served paths with route parameters blanked, below the prefix or at its own route', function (): void {
+    expect(endpointDefinition(['path' => 'items/{id}'])->servedSignature('api'))->toBe('GET api/v1/my-set/items/{}')
+        ->toBe(endpointDefinition(['route' => 'api/v1/my-set/items/{other}'])->servedSignature('api'))
+        ->and(endpointDefinition(['route' => 'wp-json/x/{id}'])->servedSignature(''))->toBe('GET wp-json/x/{}');
+});

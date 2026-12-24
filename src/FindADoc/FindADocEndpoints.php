@@ -62,11 +62,8 @@ final class FindADocEndpoints
         $version = $config->get('find_a_doc_api.version');
         $version = \is_string($version) && preg_match('/^[A-Za-z0-9._-]+$/', $version) === 1 ? $version : 'v1';
 
-        $ttl = $config->get('find_a_doc_api.index_cache_ttl');
-        $ttl = \is_int($ttl) ? max(0, $ttl) : 300;
-
-        $rateLimit = $config->get('find_a_doc_api.rate_limit_per_minute');
-        $rateLimit = \is_int($rateLimit) && $rateLimit >= 1 ? $rateLimit : 60;
+        $ttl = self::indexCacheTtl($config);
+        $rateLimit = self::rateLimit($config);
 
         return [
             new EndpointDefinition(
@@ -108,5 +105,31 @@ final class FindADocEndpoints
     public static function servedByAetherClinical(array $loadedProviders, bool $controllerShipped): bool
     {
         return ($loadedProviders[self::AETHER_CLINICAL_PROVIDER] ?? false) && $controllerShipped;
+    }
+
+    /**
+     * The seconds the provider index is kept: `find_a_doc_api.index_cache_ttl`, 0 for a negative one, 300 for one of the wrong type.
+     *
+     * @param  Repository  $config  The application's configuration.
+     * @return int The seconds; 0 keeps nothing.
+     */
+    public static function indexCacheTtl(Repository $config): int
+    {
+        $ttl = $config->get('find_a_doc_api.index_cache_ttl');
+
+        return \is_int($ttl) ? max(0, $ttl) : 300;
+    }
+
+    /**
+     * The requests a minute the provider endpoints allow: `find_a_doc_api.rate_limit_per_minute`, or 60 for one below 1 or of the wrong type.
+     *
+     * @param  Repository  $config  The application's configuration.
+     * @return int The requests a minute.
+     */
+    public static function rateLimit(Repository $config): int
+    {
+        $rateLimit = $config->get('find_a_doc_api.rate_limit_per_minute');
+
+        return \is_int($rateLimit) && $rateLimit >= 1 ? $rateLimit : 60;
     }
 }
