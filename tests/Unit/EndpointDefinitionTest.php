@@ -110,8 +110,8 @@ it('watches no collection unless given', function (): void {
 });
 
 it('keeps each watched collection once, in the order given', function (): void {
-    expect(endpointDefinition(['watches' => ['people', 'clinical_locations', 'people', 'clinical-specializations']])->watches)
-        ->toBe(['people', 'clinical_locations', 'clinical-specializations']);
+    expect(endpointDefinition(['watches' => ['people', 'clinical_locations', 'people', 'Pages2']])->watches)
+        ->toBe(['people', 'clinical_locations', 'Pages2']);
 });
 
 it('refuses a watched collection that is not a handle, naming it', function (mixed $handle, string $named): void {
@@ -121,6 +121,11 @@ it('refuses a watched collection that is not a handle, naming it', function (mix
     'an empty string' => ['', ''],
     'a path' => ['people/staff', 'people/staff'],
     'a space' => ['clinical locations', 'clinical locations'],
+    'a hyphen' => ['clinical-specializations', 'clinical-specializations'],
+    'a leading digit' => ['9people', '9people'],
+    'a leading underscore' => ['_people', '_people'],
+    'a double underscore' => ['clinical__locations', 'clinical__locations'],
+    'a trailing underscore' => ['people_', 'people_'],
     'a number' => [5, 'int'],
     'null' => [null, 'null'],
 ]);

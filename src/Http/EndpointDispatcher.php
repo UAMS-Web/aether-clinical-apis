@@ -28,10 +28,9 @@ use UAMSWeb\Aether\ClinicalApis\EndpointDefinition;
  * response says `Cache-Control: max-age=<seconds>, public`. The key carries
  * the endpoint's cache generation, so clearing the endpoint's cache, when a
  * watched entry changes or on command, makes the next request call the handler.
- * A handler may
- * instead return a response, such as `EndpointResponse::notFound()`, which is
- * answered as it is and never cached; an exception it throws is never cached
- * either.
+ * A handler may instead return a response, such as `EndpointResponse::notFound()`,
+ * which is answered as it is and never cached; an exception it throws is never
+ * cached either.
  */
 final class EndpointDispatcher
 {

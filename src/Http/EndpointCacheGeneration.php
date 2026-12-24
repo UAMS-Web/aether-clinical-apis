@@ -11,10 +11,13 @@ use UAMSWeb\Aether\ClinicalApis\EndpointDefinition;
  * Each endpoint's cache generation: a token that is part of every cache key
  * the endpoint's responses are kept under.
  *
- * Clearing an endpoint's cache replaces its token, so every response cached
- * before is no longer read and lapses at its own cache time. This needs
- * nothing from the store beyond `get` and `forever`, so it works with every
- * Laravel cache store, the file and database stores included, which cannot tag.
+ * Clearing an endpoint's cache replaces its token, so no response cached
+ * before is read again. This needs nothing from the store beyond `get` and
+ * `forever`, so it works with every Laravel cache store, the file and database
+ * stores included, which cannot tag. A store that evicts (Redis, Memcached)
+ * drops the unread responses at their cache time; the file and database stores
+ * delete an expired item only when its key is read, so theirs stay until the
+ * cache is flushed.
  */
 final class EndpointCacheGeneration
 {

@@ -99,7 +99,11 @@ A handler may also throw, as with `abort(404, 'Provider not found.')`. Every end
 
 **Caching.** With a cache time above zero, the data is kept in the application's default cache under a key built from the set, the version, the endpoint's key and the request's route parameters, so each of those is cached separately. A repeat request within the cache time does not call the handler, and the response carries `Cache-Control: max-age=<seconds>, public`. With a cache time of `0` the handler answers every request. An error response or a thrown exception is never cached.
 
-**Clearing the cache.** Each endpoint's key also carries a cache generation, a random token kept in the same store with no expiry and made the first time the endpoint is asked for. Clearing an endpoint gives it a new token, and so does the store losing the token, so the next request calls the handler and the responses cached before are never read again; they lapse at their own cache time. This needs only `get` and `forever` from the store, so it works with every Laravel cache store, the file and database stores included, which cannot tag. An endpoint is cleared:
+**Clearing the cache.** Each endpoint's key also carries a cache generation, a random token kept in the same store with `forever` (ten years on the database store) and made the first time the endpoint is asked for. Clearing an endpoint gives it a new token, and so does the store losing the token, so the next request calls the handler and the responses cached before are never read again. This needs only `get` and `forever` from the store, so it works with every Laravel cache store, the file and database stores included, which cannot tag.
+
+**What happens to the responses a clear leaves behind depends on the store.** Redis and Memcached evict them at their cache time. The file and database stores delete an expired item only when its key is read, and a cleared response's key never is, so each clear leaves one file or row per cached request until the cache is flushed (`php artisan cache:clear`). On those stores, schedule a flush or use an evicting store where entries change often.
+
+An endpoint is cleared:
 
 - when an entry in a collection it `watches` is saved (publishing and unpublishing are saves), deleted, or reaches its scheduled date (`EntryScheduleReached`, fired by Statamic's scheduled task);
 - by `php artisan clinical-apis:cache-clear`, which clears every registered endpoint, for a deploy;

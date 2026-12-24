@@ -19,6 +19,9 @@ use UAMSWeb\Aether\ClinicalApis\Http\EndpointCacheGeneration;
  * Statamic's schedule running fires nothing, so the endpoint's cache time stays
  * the upper bound on how long a response can be out of date.
  *
+ * It reads the handle from Statamic's `Entry` class, as the entry contract
+ * names no collection method, and ignores an event carrying anything else.
+ *
  * Statamic registers it for the three events from the type of `handle()`, as it
  * does every listener in an add-on's `Listeners` folder.
  */

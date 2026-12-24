@@ -96,10 +96,10 @@ final readonly class EndpointDefinition
             throw new InvalidArgumentException("The clinical API endpoint [{$key}] has a sunset date but is not deprecated; deprecate it too.");
         }
 
-        // Refuse a watched collection that is not a handle, and keep each handle once
+        // Refuse a watched collection that is not a handle by Statamic's own rule, and keep each handle once
         $handles = [];
         foreach ($watches as $handle) {
-            if (! \is_string($handle) || preg_match('/^[A-Za-z0-9_-]+$/', $handle) !== 1) {
+            if (! \is_string($handle) || preg_match('/^[a-zA-Z][a-zA-Z0-9]*(?:_?[a-zA-Z0-9])*$/', $handle) !== 1) {
                 $named = \is_string($handle) ? $handle : get_debug_type($handle);
 
                 throw new InvalidArgumentException("The clinical API endpoint [{$key}] watches [{$named}], which is not a collection handle.");
