@@ -65,3 +65,13 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 **Rejected.** Linux only, which leaves both guards untested where they matter. Windows and macOS legs: no failure that only macOS shows is on record.
 
 **Companion.** `UAMS-Web/statamic-addon-template#201`.
+
+## 2026-12-23: `aether-clinical-apis` starts from the add-on template at `1c96701` (UAMS-Web/aether-clinical-apis#1)
+
+**Decision.** This repository was generated from `UAMS-Web/statamic-addon-template` at `1c96701`, and the entries above this one are the template's, carried over as its record. The package is `uams-web/aether-clinical-apis`, its namespace `UAMSWeb\Aether\ClinicalApis` (no family level), and its display name `Aether Clinical APIs`. The template's README tests that pinned the template's own README text are removed; the ones that pin the floors, the package name, the license, the anchors and the linked files stay.
+
+**Why.** The lifecycle skill starts every add-on from the template and records the revision it started from. No other package maps a `UAMSWeb\Aether\Clinical...` family prefix that this add-on would have to sit under, so the product level alone is enough.
+
+**Rejected.** Keeping the template-only README tests: they assert the template's set-up instructions, which an add-on's README does not carry.
+
+**Companion.** `UAMS-Web/aether-clinical-apis#1`.
