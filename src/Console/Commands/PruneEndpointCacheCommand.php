@@ -241,8 +241,10 @@ final class PruneEndpointCacheCommand extends Command
             $current = \dirname($current);
         }
 
-        // Write it with `/` separators, which only Windows paths need
-        // @pest-mutate-ignore: UnwrapStrReplace
+        // Write it with `/` separators, which only Windows paths need. The walk stops at a root, which
+        // exists, so `realpath()` has resolved something whenever the path is absolute and the
+        // unresolved fallback is reached only by a path with no existing ancestor
+        // @pest-mutate-ignore: UnwrapStrReplace, FalseToTrue
         return str_replace('\\', '/', ($resolved === false ? $current : $resolved).$below);
     }
 
@@ -254,6 +256,9 @@ final class PruneEndpointCacheCommand extends Command
      */
     private static function expiryOf(string $path): ?int
     {
+        // The path is absolute, from the store's own listing, so searching the include path finds the
+        // same file and the flag's mutant is equivalent
+        // @pest-mutate-ignore: FalseToTrue
         $head = @file_get_contents($path, false, null, 0, 10);
 
         return \is_string($head) && \strlen($head) === 10 && ctype_digit($head) ? (int) $head : null;
