@@ -78,22 +78,41 @@ it('writes a missing snapshot and fails, then passes the same shape with other v
 it('passes a snapshot whatever its spacing', function (): void {
     $snapshot = $this->snapshotDirectory.'/compact.json';
     mkdir($this->snapshotDirectory, 0o777, true);
-    file_put_contents($snapshot, '{"id":"int","tags":["string"]}');
+    file_put_contents($snapshot, '{"id":"number","tags":["string"]}');
 
     $this->assertClinicalApiMatchesSnapshot(['tags' => ['x'], 'id' => 7], $snapshot);
 });
 
-it('fails a snapshot when a key is renamed or a type changes', function (array $payload): void {
+it('fails a snapshot when a key is renamed or a type changes, naming each', function (array $payload, string $departures): void {
     $snapshot = $this->snapshotDirectory.'/shape.json';
     mkdir($this->snapshotDirectory, 0o777, true);
-    file_put_contents($snapshot, "{\n    \"id\": \"int\",\n    \"name\": \"string\"\n}\n");
+    file_put_contents($snapshot, "{\n    \"id\": \"number\",\n    \"name\": \"string\"\n}\n");
 
     expect(fn () => $this->assertClinicalApiMatchesSnapshot($payload, $snapshot))
-        ->toThrow("The clinical API payload's shape no longer matches the snapshot [{$snapshot}].");
+        ->toThrow("The clinical API payload's shape no longer matches the snapshot [{$snapshot}]: {$departures}. If the change is intended, delete the snapshot and run the test again.");
 })->with([
-    'a renamed key' => [['id' => 1, 'full_name' => 'x']],
-    'a changed type' => [['id' => '1', 'name' => 'x']],
+    'a renamed key' => [['id' => 1, 'full_name' => 'x'], 'name: missing; full_name: not in the snapshot'],
+    'a changed type' => [['id' => '1', 'name' => 'x'], 'id: number in the snapshot, string now'],
 ]);
+
+it('reads a response object keyed "0" as an object, failing a snapshot that recorded a list', function (): void {
+    $snapshot = $this->snapshotDirectory.'/list.json';
+    mkdir($this->snapshotDirectory, 0o777, true);
+    file_put_contents($snapshot, '{"tags":["string"]}');
+    $response = TestResponse::fromBaseResponse(new JsonResponse(['version' => 'v1', 'data' => ['tags' => (object) ['0' => 'x']]]));
+
+    expect(fn () => $this->assertClinicalApiMatchesSnapshot($response, $snapshot))
+        ->toThrow('tags: a list in the snapshot, an object now');
+});
+
+it('fails, saying so, when a missing snapshot cannot be written', function (): void {
+    mkdir($this->snapshotDirectory, 0o777, true);
+    file_put_contents($this->snapshotDirectory.'/file', 'x');
+    $snapshot = $this->snapshotDirectory.'/file/echo.json';
+
+    expect(fn () => $this->assertClinicalApiMatchesSnapshot(['id' => 1], $snapshot))
+        ->toThrow("The clinical API snapshot [{$snapshot}] does not exist and could not be written.");
+});
 
 it('fails a snapshot for a denied key before comparing shapes', function (): void {
     expect(fn () => $this->assertClinicalApiMatchesSnapshot(['npi' => '1'], $this->snapshotDirectory.'/never.json'))

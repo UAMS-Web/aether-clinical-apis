@@ -128,9 +128,11 @@ allowedKeys: ['id', 'name', 'specialties', 'locations' => ['name', 'city']],
 | --- | --- |
 | `assertClinicalApiAllowedKeys($response, 'set.key')` | the payload holds a key the endpoint's `allowedKeys` do not declare, naming each path (such as `locations[0].fax`). The second argument may also be a definition or a list in the same form. An endpoint with no `allowedKeys` fails. |
 | `assertClinicalApiNoDeniedKeys($response)` | the payload holds `npi`, `email`, `telephone`, `epic_ser_id`, `uams_workday_id` or `gender` as a key name at any depth, in any case. |
-| `assertClinicalApiMatchesSnapshot($response, $path)` | the payload's shape (each key name and value type: `string`, `int`, `float`, `bool`, `null`, an object or a list) differs from the stored JSON file. A changed value does not fail it. |
+| `assertClinicalApiMatchesSnapshot($response, $path)` | a key is renamed, missing or added, or a value's type differs from the stored JSON file, naming each path. The types are `string`, `number` (JSON does not tell an integer from a float), `bool`, an object or a list. A changed value does not fail it, nor does a null or an empty list. |
 
-The first and third also run the denylist check. Each takes a response, read as the `data` of its envelope, or the payload as an array. A missing snapshot file is written from the payload and the assertion fails, so a new snapshot is reviewed and committed before it guards anything; to accept a changed shape, delete the file and run the test again.
+The first and third also run the denylist check. Each takes a response, read as the `data` of its envelope, or the payload as an array.
+
+**Snapshots.** A snapshot records a list as one shape merged from all its elements, so a page of providers with different null fields records every key once. A missing snapshot file is written from the payload and the assertion fails, so a new snapshot is reviewed and committed before it guards anything; record it from a payload whose values are filled, since a key recorded as `null` or `[]` accepts any value later. To accept a changed shape, delete the file and run the test again. A relative path is read from the working directory, so pass `__DIR__.'/snapshots/providers.json'` or a `base_path()`.
 
 ## Listing the registered endpoints
 

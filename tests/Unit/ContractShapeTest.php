@@ -117,36 +117,83 @@ it('denies exactly the key names #10 lists', function (): void {
     expect(ContractShape::DENIED_KEYS)->toBe(['npi', 'email', 'telephone', 'epic_ser_id', 'uams_workday_id', 'gender']);
 });
 
-it('gives each value its type, sorts object keys, and gives a list its distinct element shapes in a stable order', function (): void {
-    expect(ContractShape::shape(['z' => 1, 'a' => 1.5, 'm' => 'x', 'b' => true, 'n' => null, 'list' => [1, 'two', 3, null], 'empty' => []]))
-        ->toBe([
-            'a' => 'float',
-            'b' => 'bool',
-            'empty' => [],
-            'list' => ['int', 'null', 'string'],
-            'm' => 'string',
-            'n' => 'null',
-            'z' => 'int',
-        ]);
+it('gives each value its type, sorts object keys, and gives a list one merged element shape', function (): void {
+    expect(json_encode(ContractShape::shape(['z' => 1, 'a' => 1.5, 'm' => 'x', 'b' => true, 'n' => null, 'list' => [1, 'two', 3.0, null], 'empty' => []])))
+        ->toBe('{"a":"number","b":"bool","empty":[],"list":["number|string"],"m":"string","n":"null","z":"number"}')
+        ->and(ContractShape::shape('text'))->toBe('string');
 });
 
-it('gives a list of objects the distinct shapes of its elements', function (): void {
-    expect(ContractShape::shape([['city' => 'A', 'name' => 'B'], ['name' => 'C', 'city' => 'D'], ['city' => null, 'name' => 'E']]))
-        ->toBe([['city' => 'null', 'name' => 'string'], ['city' => 'string', 'name' => 'string']]);
+it('merges a list of objects into one shape holding every key, null giving way to a type', function (): void {
+    $locations = [['city' => null, 'name' => 'B'], ['name' => 'C', 'city' => 'D', 'tags' => []], ['geo' => ['lat' => 1], 'tags' => ['x']], ['geo' => null, 'tags' => [], 'name' => 5]];
+
+    expect(json_encode(ContractShape::shape($locations)))
+        ->toBe('[{"city":"string","geo":{"lat":"number"},"name":"number|string","tags":["string"]}]')
+        ->and(json_encode(ContractShape::shape([[1], ['a' => 1]])))->toBe('["mixed"]')
+        ->and(json_encode(ContractShape::shape(['x', ['a' => 1]])))->toBe('["mixed"]');
 });
 
-it('keeps the shape when only values change, and changes it when a key is renamed or a type changes', function (): void {
-    $shape = ContractShape::shape(contractProvider());
-    $changedValues = contractProvider();
-    $changedValues['name'] = 'Another Name';
-    $changedValues['specialties'] = ['neurology'];
-    $renamed = contractProvider();
-    $renamed['full_name'] = $renamed['name'];
-    unset($renamed['name']);
-    $retyped = contractProvider();
-    $retyped['id'] = 1;
+it('reads a decoded JSON object keyed "0" as an object, not a list', function (): void {
+    $payload = json_decode('{"name": {"0": "x"}, "tags": {}}', false);
 
-    expect(ContractShape::shape($changedValues))->toBe($shape)
-        ->and(ContractShape::shape($renamed))->not->toBe($shape)
-        ->and(ContractShape::shape($retyped))->not->toBe($shape);
+    expect(json_encode(ContractShape::shape($payload)))->toBe('{"name":{"0":"string"},"tags":{}}')
+        ->and(ContractShape::undeclaredPaths($payload, contractTree(['name', 'tags'])))->toBe(['name.0']);
+});
+
+/**
+ * The stored form of a payload's shape, as a snapshot file reads back.
+ *
+ * @param  mixed  $payload  The payload.
+ * @return mixed The shape, decoded without the associative flag.
+ */
+function contractStored(mixed $payload): mixed
+{
+    return json_decode(json_encode(ContractShape::shape($payload), JSON_THROW_ON_ERROR), false, 512, JSON_THROW_ON_ERROR);
+}
+
+it('finds no mismatch when only values change, including to null, to an empty list, or to a whole-number float', function (): void {
+    $stored = contractStored([...contractProvider(), 'rating' => 4.5]);
+    $changed = [
+        ...contractProvider(),
+        'name' => null,
+        'specialties' => [],
+        'locations' => [['name' => 'Elsewhere', 'city' => null]],
+        'portrait' => null,
+        'rating' => 4,
+    ];
+
+    expect(ContractShape::mismatches($stored, $changed))->toBe([])
+        ->and(ContractShape::mismatches($stored, [[...contractProvider(), 'rating' => 3.0], contractProvider() + ['rating' => 1]]))->not->toBe([])
+        ->and(ContractShape::mismatches([$stored], [[...contractProvider(), 'rating' => 3.0], [...contractProvider(), 'rating' => 1]]))->toBe([]);
+});
+
+it('takes any value where the snapshot recorded null or an empty list', function (): void {
+    $stored = contractStored(['note' => null, 'tags' => []]);
+
+    expect(ContractShape::mismatches($stored, ['note' => ['a' => 1], 'tags' => [['x' => 1]]]))->toBe([]);
+});
+
+it('names a renamed, missing or added key, a changed type, and an object or list where the other was', function (): void {
+    $stored = contractStored(contractProvider());
+    $payload = contractProvider();
+    $payload['full_name'] = $payload['name'];
+    unset($payload['name']);
+    $payload['id'] = 1;
+    $payload['specialties'] = ['a' => 'cardiology'];
+    $payload['locations'] = [['name' => 'Main', 'city' => 'Little Rock'], ['name' => 'North', 'city' => true]];
+    $payload['portrait'] = ['url', 'alt'];
+
+    expect(ContractShape::mismatches($stored, $payload))->toBe([
+        'id: string in the snapshot, number now',
+        'locations[1].city: string in the snapshot, bool now',
+        'name: missing',
+        'portrait: an object in the snapshot, a list now',
+        'specialties: a list in the snapshot, an object now',
+        'full_name: not in the snapshot',
+    ]);
+});
+
+it('names a scalar where the snapshot recorded an object, and a type outside a recorded union', function (): void {
+    expect(ContractShape::mismatches(contractStored(['a' => ['b' => 1]]), ['a' => 'x']))->toBe(['a: an object in the snapshot, string now'])
+        ->and(ContractShape::mismatches(contractStored([1, 'x']), [true]))->toBe(['[0]: number|string in the snapshot, bool now'])
+        ->and(ContractShape::mismatches(contractStored('x'), 5))->toBe(['the payload: string in the snapshot, number now']);
 });

@@ -15,9 +15,11 @@ use UAMSWeb\Aether\ClinicalApis\EndpointDefinition;
  * suite that boots the add-on, a host's included: `use` the trait in a test
  * case or a Pest file and call the assertions.
  *
- * A response's payload is the `data` of its `{"version", "data"}` envelope;
- * an array is read as the payload itself. Every assertion also fails when the
- * payload holds a key `ContractShape::DENIED_KEYS` names, at any depth.
+ * A response's payload is the `data` of its `{"version", "data"}` envelope,
+ * decoded with JSON objects kept as objects, so an object keyed `"0"` is not
+ * read as a list; an array is read as the payload itself. Every assertion also
+ * fails when the payload holds a key `ContractShape::DENIED_KEYS` names, at
+ * any depth.
  */
 trait AssertsClinicalApiContract
 {
@@ -60,35 +62,39 @@ trait AssertsClinicalApiContract
     /**
      * Assert the payload's shape (key names and value types, not values) matches a stored snapshot, and it holds no denied key.
      *
-     * A missing snapshot is written from the payload and the assertion fails,
-     * so a new snapshot is reviewed and committed before it guards anything.
-     * To accept a changed shape, delete the file and run the test again.
+     * A renamed, missing or added key, or a value of another type, fails; a
+     * changed value does not, nor does a null or an empty list where the
+     * snapshot records a type (see `ContractShape::mismatches()`). A missing
+     * snapshot is written from the payload and the assertion fails, so a new
+     * snapshot is reviewed and committed before it guards anything. To accept
+     * a changed shape, delete the file and run the test again.
      *
      * @param  TestResponse<Response>|array<array-key, mixed>  $payload  A response, or the payload itself.
-     * @param  string  $snapshot  The snapshot file's path, such as `tests/Snapshots/providers.index.json`.
+     * @param  string  $snapshot  The snapshot file's path; a relative one is read from the working directory, so pass `__DIR__.'/...'` or `base_path('...')`.
      */
     public function assertClinicalApiMatchesSnapshot(TestResponse|array $payload, string $snapshot): void
     {
         $data = self::clinicalApiPayload($payload);
         self::clinicalApiRefuseDeniedKeys($data);
-        $shape = json_encode(ContractShape::shape($data), JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n";
 
         // Write a missing snapshot and fail, so it is reviewed before it is trusted
         if (! is_file($snapshot)) {
-            if (! is_dir(\dirname($snapshot))) {
-                mkdir(\dirname($snapshot), 0o777, true);
-            }
+            $directory = \dirname($snapshot);
+            $shape = json_encode(ContractShape::shape($data), JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n";
+            $written = (is_dir($directory) || @mkdir($directory, 0o777, true)) && @file_put_contents($snapshot, $shape) !== false;
 
-            file_put_contents($snapshot, $shape);
-            Assert::fail("The clinical API snapshot [{$snapshot}] did not exist and has been written; review it, commit it and run the test again.");
+            Assert::fail($written
+                ? "The clinical API snapshot [{$snapshot}] did not exist and has been written; review it, commit it and run the test again."
+                : "The clinical API snapshot [{$snapshot}] does not exist and could not be written.");
         }
 
-        // Compare the shapes, re-encoded so the file's spacing does not matter
-        $stored = json_decode((string) file_get_contents($snapshot), true, 512, JSON_THROW_ON_ERROR);
+        // Compare the payload with the stored shape, naming each departure
+        $stored = json_decode((string) file_get_contents($snapshot), false, 512, JSON_THROW_ON_ERROR);
+        $mismatches = ContractShape::mismatches($stored, $data);
         Assert::assertSame(
-            json_encode($stored, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n",
-            $shape,
-            "The clinical API payload's shape no longer matches the snapshot [{$snapshot}]. If the change is intended, delete the snapshot and run the test again.",
+            [],
+            $mismatches,
+            "The clinical API payload's shape no longer matches the snapshot [{$snapshot}]: ".implode('; ', $mismatches).'. If the change is intended, delete the snapshot and run the test again.',
         );
     }
 
@@ -104,12 +110,13 @@ trait AssertsClinicalApiContract
             return $payload;
         }
 
-        $body = $payload->json();
-        if (! \is_array($body) || ! \array_key_exists('data', $body)) {
+        // Keep JSON objects as objects, so an object keyed `"0"` is not read as a list
+        $body = json_decode((string) $payload->getContent(), false);
+        if (! $body instanceof \stdClass || ! property_exists($body, 'data')) {
             Assert::fail('The response is not a clinical API envelope: its JSON has no `data`.');
         }
 
-        return $body['data'];
+        return $body->data;
     }
 
     /**
