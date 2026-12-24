@@ -3,11 +3,10 @@
 **Getting started**
 
 - [Installation (README)](https://github.com/UAMS-Web/aether-clinical-apis#installation)
-- [Walkthrough](Walkthrough.md)
 
 **Guides**
 
-- [Task guide](Task-guide.md)
+- [Register an endpoint](Register-an-endpoint.md)
 
 **Troubleshooting**
 
@@ -16,6 +15,7 @@
 **Reference**
 
 - [Reference](Reference.md)
+- [Provider endpoints](Provider-endpoints.md)
 - [README](https://github.com/UAMS-Web/aether-clinical-apis#readme)
 
 **Project**

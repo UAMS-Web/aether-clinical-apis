@@ -6,7 +6,7 @@ The add-on's settings live in `config/clinical_apis.php`, read as `config('clini
 | `rate_limit_per_minute` | a whole number | `60` | `CLINICAL_APIS_RATE_LIMIT` | Requests a client may make each minute, for an endpoint set with no limit of its own. |
 | `cache_ttl` | seconds, `0` for none | `300` | `CLINICAL_APIS_CACHE_TTL` | How long a response is cached, for an endpoint set with no time of its own. |
 
-The Find a Doc provider endpoints keep their own settings; see [Find a Doc provider endpoints](#find-a-doc-provider-endpoints).
+The Find a Doc provider endpoints keep their own settings; see [Provider endpoints](Provider-endpoints.md#settings).
 
 ## Example
 
@@ -21,7 +21,7 @@ return [
 
 ## Registering an endpoint
 
-A package registers its endpoints from its service provider's `register()` method, through the `ClinicalApi` facade (`UAMSWeb\Aether\ClinicalApis\Facades\ClinicalApi`). Each endpoint is an `EndpointDefinition`:
+A worked example, with versioning rules, is the guide [Register an endpoint](Register-an-endpoint.md). A package registers its endpoints from its service provider's `register()` method, through the `ClinicalApi` facade (`UAMSWeb\Aether\ClinicalApis\Facades\ClinicalApi`). Each endpoint is an `EndpointDefinition`:
 
 | Argument | Values | Default | Effect |
 | --- | --- | --- | --- |
@@ -154,25 +154,4 @@ The first and third also run the denylist check. Each takes a response, read as 
 
 ## Find a Doc provider endpoints
 
-The add-on ships one endpoint set, the provider endpoints the UAMS Health app reads:
-
-| Method and path | Key | Answers |
-| --- | --- | --- |
-| `GET /api/v1/find-a-doc/providers` | `find-a-doc.providers.index` | Every provider eligible for a clinical profile and searchable. |
-| `GET /api/v1/find-a-doc/providers/{provider}` | `find-a-doc.providers.show` | One such provider by entry id, or a 404 with `{"message": "Provider not found or not available."}`. |
-
-A provider is a published `people` entry, not marked "Editors Only", that passes the eligibility rules of `uams-web/aether-clinical` and is searchable by `uams-web/aether-people`'s rules. The payload names every field it emits, so the NPI, email, telephone, worker identifiers and gender never appear.
-
-Both endpoints watch `people`, `clinical_locations` and `clinical_specializations`, the collections a provider's payload and eligibility read, so a change to an entry in any of them clears the cached index (see *Clearing the cache* above).
-
-**While `uams-web/aether-clinical` serves them.** That add-on serves the same two paths itself, and while its provider is loaded and it still ships its Find a Doc controllers, this add-on registers neither endpoint, so each path keeps one route. Once a release of it removes them, this add-on's endpoints answer at the same paths with the same JSON, with no change here.
-
-The set reads `config('find_a_doc_api.<key>')` once when the add-on boots. A host's own `config/find_a_doc_api.php` is read as before.
-
-| Key | Values | Default | Environment variable | Effect |
-| --- | --- | --- | --- | --- |
-| `version` | one URL segment | `v1` | none | The paths' version segment and the response's `version`. |
-| `index_cache_ttl` | seconds, `0` for none | `300` | `FIND_A_DOC_API_INDEX_CACHE_TTL` | How long the index is cached. The show is not cached. |
-| `rate_limit_per_minute` | a whole number | `60` | `FIND_A_DOC_API_RATE_LIMIT` | Requests a client may make to either endpoint each minute. |
-
-A value of the wrong type falls back to its default, and so does a version that is not one URL segment and a rate limit below 1.
+The endpoint set the add-on ships, its settings and every field of its payload are on [Provider endpoints](Provider-endpoints.md).

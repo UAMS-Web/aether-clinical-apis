@@ -1,8 +1,19 @@
 # Aether Clinical APIs
 
-A Statamic add-on that serves a versioned, read-only registry of clinical API endpoints. The first endpoint set is the provider data the UAMS Health app reads. It is part of the Aether family of UAMS Statamic add-ons, under the `UAMSWeb\Aether\ClinicalApis` namespace.
+A Statamic add-on that serves a versioned, read-only registry of clinical API endpoints for apps UAMS does not update with its website, starting with the provider data the UAMS Health app reads. It is part of the Aether family of UAMS Statamic add-ons, under the `UAMSWeb\Aether\ClinicalApis` namespace.
 
-The add-on is in development and has no release yet: its first endpoint set is the Find a Doc provider endpoints, which it serves once `uams-web/aether-clinical` stops serving them itself.
+An endpoint is a registration and a handler: the add-on routes it under a version, answers it in one JSON envelope, caches and throttles it, clears its cache when the entries it reads change, and marks it deprecated. A host or another add-on registers its own endpoints the same way. The add-on is in development and has no release yet.
+
+## Endpoints
+
+| Method and path | Answers |
+| --- | --- |
+| `GET /api/v1/find-a-doc/providers` | Every provider eligible for a clinical profile and searchable. |
+| `GET /api/v1/find-a-doc/providers/{provider}` | One such provider by entry id. |
+
+While `uams-web/aether-clinical` still serves these two paths itself, the add-on leaves them to it. The fields they return are listed on the wiki's [Provider endpoints](https://github.com/UAMS-Web/aether-clinical-apis/wiki/Provider-endpoints) page.
+
+Eligibility and searchability are decided by `uams-web/aether-clinical` and `uams-web/aether-people`. Endpoints call their services and never re-implement those rules, so the site and the app agree about who is shown.
 
 ## Requirements
 
@@ -15,11 +26,21 @@ The add-on is in development and has no release yet: its first endpoint set is t
 composer require uams-web/aether-clinical-apis
 ```
 
-Laravel discovers the service provider through `extra.laravel.providers`. To change the add-on's settings, publish its configuration file to the host as `config/clinical_apis.php`:
+Laravel discovers the service provider through `extra.laravel.providers`.
+
+## Configuration
+
+The add-on's defaults live in `config/clinical_apis.php`: the URL prefix every endpoint is served under (`api`), and, for an endpoint with no value of its own, the requests a client may make each minute (60) and the cache time (300 seconds). Publish a copy to the host to change them:
 
 ```bash
 php artisan vendor:publish --tag=aether-clinical-apis-config
 ```
+
+The provider endpoints read their own `config/find_a_doc_api.php`. Every key and environment variable is in the wiki's [Reference](https://github.com/UAMS-Web/aether-clinical-apis/wiki/Reference).
+
+## Adding an endpoint
+
+[Register an endpoint](https://github.com/UAMS-Web/aether-clinical-apis/wiki/Register-an-endpoint) walks through registering one from a host service provider, with caching, a contract test and the rules for when a change needs a new version. `php artisan clinical-apis:list` shows every registered endpoint.
 
 ## Development
 
