@@ -1,5 +1,6 @@
 {
     "name": "uams-web/aether-clinical-apis",
+    "license": "MIT",
     "description": "A versioned, read-only clinical API registry for UAMS Statamic sites, with the UAMS Health app provider endpoints first.",
     "keywords": [
         "statamic",

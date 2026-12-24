@@ -27,4 +27,4 @@ Developing against a host application, and the host-bound tests, are covered in 
 
 ## License
 
-No license yet. The choice waits on the general decision from UAMS legal in [`UAMS-Web/uams-statamic#261`](https://github.com/UAMS-Web/uams-statamic/issues/261).
+MIT. See [`LICENSE`](LICENSE).
