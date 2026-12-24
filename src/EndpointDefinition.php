@@ -105,6 +105,9 @@ final readonly class EndpointDefinition
                 throw new InvalidArgumentException("The clinical API endpoint [{$key}] watches [{$named}], which is not a collection handle.");
             }
 
+            // A handle starts with a letter, so it is never a numeric string and a loose comparison matches exactly
+            // the handles a strict one does: the strict flag's mutant is equivalent
+            // @pest-mutate-ignore: TrueToFalse
             if (! \in_array($handle, $handles, true)) {
                 $handles[] = $handle;
             }

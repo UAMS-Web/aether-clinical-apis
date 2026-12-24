@@ -55,6 +55,9 @@ final class ClearWatchingEndpointCaches
 
         // Clear every endpoint that reads it
         foreach ($this->registry->all() as $definition) {
+            // A watched handle starts with a letter, so it is never a numeric string and a loose comparison with
+            // the entry's handle matches exactly what a strict one does: the strict flag's mutant is equivalent
+            // @pest-mutate-ignore: TrueToFalse
             if (\in_array($collection, $definition->watches, true)) {
                 $this->generation->clear($definition);
             }

@@ -10,7 +10,7 @@ use Statamic\Events\EntryScheduleReached;
 use Statamic\Facades\Collection as CollectionFacade;
 use Statamic\Facades\Stache;
 use UAMSWeb\Aether\ClinicalApis\ClinicalApiRegistry;
-use UAMSWeb\Aether\ClinicalApis\Console\ClearEndpointCacheCommand;
+use UAMSWeb\Aether\ClinicalApis\Console\Commands\ClearEndpointCacheCommand;
 use UAMSWeb\Aether\ClinicalApis\Http\EndpointCacheGeneration;
 use UAMSWeb\Aether\ClinicalApis\Listeners\ClearWatchingEndpointCaches;
 use UAMSWeb\Aether\ClinicalApis\ServiceProvider;

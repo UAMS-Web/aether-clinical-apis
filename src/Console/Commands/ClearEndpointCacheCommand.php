@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace UAMSWeb\Aether\ClinicalApis\Console;
+namespace UAMSWeb\Aether\ClinicalApis\Console\Commands;
 
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -14,6 +14,8 @@ use UAMSWeb\Aether\ClinicalApis\Http\EndpointCacheGeneration;
 /**
  * `php artisan clinical-apis:cache-clear [key]`: clears the cached responses of
  * every registered endpoint, or of the one named, for a deploy or by hand.
+ *
+ * Statamic registers it from the add-on's `Console/Commands` folder.
  */
 #[Description("Clear the clinical API endpoints' cached responses")]
 #[Signature('clinical-apis:cache-clear {key? : The key of the one endpoint to clear, such as find-a-doc.providers.index}')]
