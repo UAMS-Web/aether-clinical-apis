@@ -214,6 +214,7 @@ it('answers a bare list of WordPress post objects at the WordPress path, only fo
         ->assertHeader('X-WP-Total', '1')
         ->assertHeader('X-WP-TotalPages', '1')
         ->assertHeader('Allow', 'GET')
+        ->assertHeader('Content-Type', 'application/json; charset=UTF-8')
         ->assertHeader('Access-Control-Expose-Headers', 'X-WP-Total, X-WP-TotalPages, Link');
 
     $posts = mustBeArray($response->json(), 'the post list');

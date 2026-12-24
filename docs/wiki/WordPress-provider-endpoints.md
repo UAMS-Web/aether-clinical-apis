@@ -18,7 +18,7 @@ The index reads the query parameters WordPress reads:
 | `slug` | a slug, a comma-separated list, or `slug[]` | none | Only the posts with those slugs. |
 | `include` | an id, a comma-separated list, or `include[]` | none | Only the posts with those ids. |
 
-Every response carries `Allow: GET` and `Access-Control-Expose-Headers: X-WP-Total, X-WP-TotalPages, Link`; the index adds `X-WP-Total` and `X-WP-TotalPages`.
+Every response the handlers answer carries `Content-Type: application/json; charset=UTF-8`, `Allow: GET` and `Access-Control-Expose-Headers: X-WP-Total, X-WP-TotalPages, Link`; the index adds `X-WP-Total` and `X-WP-TotalPages`.
 
 **Ids.** A provider, location, condition, treatment or area of expertise imported from WordPress keeps the post id WordPress gave it (`wordpress_source.id`). One made in Statamic gets an id derived from its entry id: 1,000,000,000,000 plus the first 40 bits of the SHA-1 of the entry id, above any WordPress id and below 2^53, so a JavaScript client reads it exactly.
 

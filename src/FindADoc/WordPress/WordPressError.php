@@ -29,10 +29,11 @@ final class WordPressError
      * Add the headers WordPress sends on every REST response the app could read.
      *
      * @param  JsonResponse  $response  The response.
-     * @return JsonResponse The response, with `Allow` and the exposed-header list.
+     * @return JsonResponse The response, with WordPress's content type, `Allow` and the exposed-header list.
      */
     public static function withRestHeaders(JsonResponse $response): JsonResponse
     {
+        $response->headers->set('Content-Type', 'application/json; charset=UTF-8');
         $response->headers->set('Allow', 'GET');
         $response->headers->set('Access-Control-Expose-Headers', 'X-WP-Total, X-WP-TotalPages, Link');
 
