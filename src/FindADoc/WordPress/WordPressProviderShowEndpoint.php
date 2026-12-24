@@ -27,8 +27,10 @@ final class WordPressProviderShowEndpoint
      */
     public function __invoke(string $id): JsonResponse
     {
+        // WordPress reads the id as a whole number, so `004242` names post 4242; no post has id 0
+        $wanted = ctype_digit($id) ? (int) $id : 0;
         foreach ($this->posts->all() as $post) {
-            if (WordPressProviderPost::idOf($post) === $id) {
+            if ($post['id'] === $wanted) {
                 return WordPressError::withRestHeaders(new JsonResponse($post));
             }
         }

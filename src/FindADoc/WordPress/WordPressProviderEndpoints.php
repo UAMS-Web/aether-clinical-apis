@@ -43,8 +43,7 @@ final class WordPressProviderEndpoints
      */
     public static function definitions(Repository $config): array
     {
-        $rateLimit = $config->get('find_a_doc_api.rate_limit_per_minute');
-        $rateLimit = \is_int($rateLimit) && $rateLimit >= 1 ? $rateLimit : 60;
+        $rateLimit = FindADocEndpoints::rateLimit($config);
 
         return [
             new EndpointDefinition(

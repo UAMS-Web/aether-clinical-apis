@@ -16,7 +16,6 @@ use Statamic\Facades\URL;
 use Statamic\Fields\Value;
 use Statamic\Imaging\GlideImageManipulator;
 use Statamic\Taxonomies\LocalizedTerm;
-use Statamic\Taxonomies\Term as TaxonomyTerm;
 use UAMSWeb\Aether\Enums\LanguageBCP47;
 use UAMSWeb\Aether\People\Support\RoleTitleValue;
 use UAMSWeb\Aether\People\Support\TraineeType;
@@ -186,6 +185,8 @@ final class WordPressProviderMeta
     public static function escapeJs(string $text): string
     {
         $escaped = htmlspecialchars($text, ENT_COMPAT | ENT_HTML401, 'UTF-8', false);
+        // `preg_replace()` gives null only for a pattern error, and this pattern is fixed; the cast only narrows its type
+        // @pest-mutate-ignore: RemoveStringCast
         $escaped = (string) preg_replace('/&#(x)?0*(?(1)27|39);?/i', "'", stripslashes($escaped));
 
         return str_replace(["\r", "\n"], ['', '\\n'], addslashes($escaped));
@@ -200,6 +201,8 @@ final class WordPressProviderMeta
      */
     public static function trimWords(string $html, int $words): string
     {
+        // `preg_replace()` gives null only for a pattern error, and this pattern is fixed; the cast only narrows its type
+        // @pest-mutate-ignore: RemoveStringCast
         $text = trim((string) preg_replace('/[\r\n\t ]+/', ' ', strip_tags($html)));
         $parts = $text === '' ? [] : explode(' ', $text);
 
@@ -214,10 +217,12 @@ final class WordPressProviderMeta
      */
     public static function phone(mixed $value): string
     {
-        if (! \is_string($value) || trim($value) === '') {
+        if (! \is_string($value)) {
             return '';
         }
 
+        // `preg_replace()` gives null only for a pattern error, and this pattern is fixed; the cast only narrows its type
+        // @pest-mutate-ignore: RemoveStringCast
         $digits = (string) preg_replace('/\D/', '', $value);
         if (\strlen($digits) === 11 && str_starts_with($digits, '1')) {
             $digits = substr($digits, 1);
@@ -236,9 +241,9 @@ final class WordPressProviderMeta
     private function nameText(Entry $person, string $part): string
     {
         $name = $person->get('person_name');
-        $value = \is_array($name) && \is_array($name[$part] ?? null) ? ($name[$part]['text'] ?? null) : null;
+        $stored = \is_array($name) ? ($name[$part] ?? null) : null;
 
-        return $this->text($value);
+        return $this->text(\is_array($stored) ? ($stored['text'] ?? null) : null);
     }
 
     /**
@@ -303,7 +308,9 @@ final class WordPressProviderMeta
      */
     private function html(Entry $person, string $handle): string
     {
+        // Statamic gives a `Value` here; its return is untyped, so anything else is read as it is
         $augmented = $person->augmentedValue($handle);
+        // @pest-mutate-ignore: InstanceOfToTrue
         $value = $augmented instanceof Value ? $augmented->value() : $augmented;
         if (\is_string($value)) {
             return $value;
@@ -393,7 +400,7 @@ final class WordPressProviderMeta
     {
         $path = $person->get('portrait');
         $path = \is_array($path) ? ($path[0] ?? null) : $path;
-        if (! \is_string($path) || $path === '') {
+        if (! \is_string($path)) {
             return null;
         }
 
@@ -407,6 +414,8 @@ final class WordPressProviderMeta
         // A portrait whose URL cannot be built is left out and logged, as WordPress leaves out one it cannot size
         try {
             $manipulator = Image::manipulate($asset);
+            // The casts only meet the manipulator's documented types; Glide writes the same query either way
+            // @pest-mutate-ignore: RemoveStringCast
             $url = $manipulator instanceof GlideImageManipulator ? $manipulator->width((string) $size[0])->height((string) $size[1])->fit('crop_focal')->build() : null;
         } catch (Exception $exception) {
             Log::warning('The WordPress-shaped provider payload left out a portrait whose image URL could not be built.', [
@@ -702,7 +711,7 @@ final class WordPressProviderMeta
     }
 
     /**
-     * The term a stored reference names, in its default locale.
+     * The term a stored reference names.
      *
      * @param  ?string  $reference  A slug, bare or as `taxonomy::slug`.
      * @param  string  $taxonomy  The taxonomy a bare slug belongs to.
@@ -710,18 +719,15 @@ final class WordPressProviderMeta
      */
     private function term(?string $reference, string $taxonomy): ?LocalizedTerm
     {
-        if ($reference === null || $reference === '') {
+        if ($reference === null) {
             return null;
         }
 
+        // `Term::find()` gives a localized term or null; its return is untyped, so anything else is read as none
         $found = Term::find(str_contains($reference, '::') ? $reference : $taxonomy.'::'.$reference);
-        if ($found instanceof LocalizedTerm) {
-            return $found;
-        }
 
-        $default = $found instanceof TaxonomyTerm ? $found->inDefaultLocale() : null;
-
-        return $default instanceof LocalizedTerm ? $default : null;
+        // @pest-mutate-ignore: InstanceOfToTrue
+        return $found instanceof LocalizedTerm ? $found : null;
     }
 
     /**

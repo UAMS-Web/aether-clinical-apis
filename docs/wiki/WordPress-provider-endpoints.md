@@ -5,7 +5,7 @@
 | Method and path | Key | Answers |
 | --- | --- | --- |
 | `GET /wp-json/wp/v2/provider` | `wordpress.providers.index` | A bare list of provider post objects, newest first. |
-| `GET /wp-json/wp/v2/provider/{id}` | `wordpress.providers.show` | One provider's post object, or a 404 with `{"code": "rest_post_invalid_id", "message": "Invalid post ID.", "data": {"status": 404}}`. |
+| `GET /wp-json/wp/v2/provider/{id}` | `wordpress.providers.show` | One provider's post object, the id read as a number (`004242` names post 4242), or a 404 with `{"code": "rest_post_invalid_id", "message": "Invalid post ID.", "data": {"status": 404}}`. |
 
 The paths ignore `route_prefix`, and neither response is wrapped in `{"version", "data"}`: each definition sets `route` and turns `envelope` off (see [Registering an endpoint](Reference.md#registering-an-endpoint)). The providers are the ones the `v1` set exposes.
 
@@ -16,7 +16,7 @@ The index reads the query parameters WordPress reads:
 | `per_page` | 1 to 100 | `10` | Posts on a page. Any other value answers 400 `rest_invalid_param`. |
 | `page` | 1 or more | `1` | The page. Past the last page answers 400 `rest_post_invalid_page_number`. |
 | `slug` | a slug, a comma-separated list, or `slug[]` | none | Only the posts with those slugs. |
-| `include` | an id, a comma-separated list, or `include[]` | none | Only the posts with those ids. |
+| `include` | an id, a comma-separated list, or `include[]` | none | Only the posts with those ids, each read as WordPress's `absint()` reads it (`-17` and `17abc` name post 17). |
 
 Every response the handlers answer carries `Content-Type: application/json; charset=UTF-8`, `Allow: GET` and `Access-Control-Expose-Headers: X-WP-Total, X-WP-TotalPages, Link`; the index adds `X-WP-Total` and `X-WP-TotalPages`.
 

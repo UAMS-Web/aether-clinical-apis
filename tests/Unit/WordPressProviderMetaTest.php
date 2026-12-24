@@ -20,6 +20,7 @@ it('shortens text to its first words with a marker, as wp_trim_words() does', fu
     'exactly as long' => ["one\ttwo\nthree", 3, 'one two three'],
     'shorter' => ['<b>one</b>', 3, 'one'],
     'empty' => ['  ', 3, ''],
+    'nothing, with no words kept' => ['', 0, ''],
 ]);
 
 it('writes a US number as 999-999-9999 and leaves any other as stored', function (mixed $stored, string $expected): void {
@@ -36,7 +37,8 @@ it('writes a US number as 999-999-9999 and leaves any other as stored', function
 
 it('escapes text for a JavaScript string as esc_js() does', function (): void {
     expect(WordPressProviderMeta::escapeJs("It's \"Bones\" & <b>\r\nMcCoy"))->toBe('It\\\'s &quot;Bones&quot; &amp; &lt;b&gt;\\nMcCoy')
-        ->and(WordPressProviderMeta::escapeJs('&amp; &#039;x&#39;'))->toBe("&amp; \\'x\\'");
+        ->and(WordPressProviderMeta::escapeJs('&amp; &#039;x&#39;'))->toBe("&amp; \\'x\\'")
+        ->and(WordPressProviderMeta::escapeJs("a\nb\rc"))->toBe('a\\nbc');
 });
 
 it('embeds the podcast widget with the escaped name', function (): void {
@@ -55,7 +57,8 @@ it('derives an id above every WordPress id and below 2^53, the same each time', 
         ->toBeLessThan(2 ** 53)
         ->toBe(WordPressPostId::DERIVED_FLOOR + (int) hexdec(substr(sha1('prov-mccoy'), 0, 10)))
         ->not->toBe(WordPressPostId::derive('prov-kirk'))
-        ->and(WordPressPostId::DERIVED_FLOOR + 0xFFFFFFFFFF)->toBeLessThan(2 ** 53);
+        ->and(WordPressPostId::DERIVED_FLOOR + 0xFFFFFFFFFF)->toBeLessThan(2 ** 53)
+        ->and(WordPressPostId::DERIVED_FLOOR)->toBe(1_000_000_000_000);
 });
 
 it('strips and re-adds backslashes as esc_js() does, so a trailing one cannot end the string', function (): void {

@@ -29,7 +29,7 @@
         // The WordPress shape the temporary provider set reproduces verbatim (#44): the plugin's name, its
         // `phonetext` key, the post class `hentry`, and the RadioMD widget's host and function, which a tab
         // escape runs into (`\tradiomd`).
-        { "filename": "{src/FindADoc/WordPress/**,tests/Integration/FindADoc/WordPressProviderEndpointsTest.php,tests/Unit/WordPressProviderMetaTest.php,docs/wiki/WordPress-provider-endpoints.md,docs/DECISIONS.md,README.md}", "words": ["uamswp", "phonetext", "hentry", "radiomd", "tradiomd"] }
+        { "filename": "{src/FindADoc/WordPress/**,tests/Integration/FindADoc/WordPressProvider*.php,tests/Support/WordPressFixtures.php,tests/Unit/WordPressProviderMetaTest.php,docs/wiki/WordPress-provider-endpoints.md,docs/DECISIONS.md,README.md}", "words": ["uamswp", "phonetext", "hentry", "radiomd", "tradiomd"] }
     ],
     // scripts/spell.mjs reads files with --dot so .github/ and .githooks/ are checked, which also makes
     // every other dot-path reachable. Each exclusion below is deliberate.

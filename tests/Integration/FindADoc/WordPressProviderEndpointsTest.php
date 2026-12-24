@@ -2,14 +2,6 @@
 
 declare(strict_types=1);
 
-use Statamic\Assets\Asset as AssetInstance;
-use Statamic\Assets\AssetContainer as AssetContainerInstance;
-use Statamic\Entries\Entry as EntryInstance;
-use Statamic\Facades\Asset;
-use Statamic\Facades\Collection as CollectionFacade;
-use Statamic\Facades\Entry;
-use Statamic\Taxonomies\Taxonomy as TaxonomyInstance;
-use Statamic\Taxonomies\Term as TermInstance;
 use UAMSWeb\Aether\ClinicalApis\EndpointDefinition;
 use UAMSWeb\Aether\ClinicalApis\FindADoc\WordPress\WordPressError;
 use UAMSWeb\Aether\ClinicalApis\FindADoc\WordPress\WordPressPostId;
@@ -53,159 +45,6 @@ afterEach(function (): void {
     fadApiTearDown();
 });
 
-/**
- * Save a published entry in a collection, making the collection when it is missing.
- *
- * @param  string  $collection  The collection's handle.
- * @param  string  $id  The entry id.
- * @param  array<string, mixed>  $data  The entry's data, its title included.
- */
-function wpEntry(string $collection, string $id, array $data): string
-{
-    if (CollectionFacade::find($collection) === null) {
-        $made = CollectionFacade::make($collection);
-        $made->title($collection);
-        $made->save();
-    }
-
-    $entry = new EntryInstance;
-    $entry->collection($collection);
-    $entry->id($id);
-    $entry->slug($id);
-    $entry->published(true);
-    $entry->data($data);
-    $entry->saveQuietly();
-
-    return $id;
-}
-
-/**
- * The standard cast, with McCoy given every field the WordPress shape reads and the WordPress id he was imported with.
- */
-function wpCast(): void
-{
-    fadApiCast();
-
-    // A patient portal on the provider's first location
-    $portals = new TaxonomyInstance;
-    $portals->handle('portals');
-    $portals->save();
-
-    $portal = new TermInstance;
-    $portal->taxonomy('portals');
-    $portal->slug('mychart');
-    $portal->dataForLocale('default', ['title' => 'MyChart', 'official_website' => 'https://mychart.example.org']);
-    $portal->save();
-
-    $location = wpEntry('clinical_locations', 'loc-heart', [
-        'title' => 'Heart Clinic',
-        'portals' => 'mychart',
-        'phone' => '+15015550111',
-        'phone_appointment_query' => true,
-        'phone_appointment_new' => '+15015550112',
-        'phone_appointment_return_query' => true,
-        'phone_appointment_return' => '+15015550113',
-        'map' => ['lat' => 34.75, 'lng' => -92.32, 'zoom' => 15],
-    ]);
-
-    $mccoy = wpMccoy();
-    $mccoy->merge([
-        'wordpress_source' => ['site' => 'uamshealth', 'id' => 4242, 'type' => 'provider'],
-        'clinical_locations' => [$location, fadApiLocationId()],
-        'bio_clinical' => '<p>'.str_repeat('word ', 40).'</p>',
-        'second_opinions_query' => true,
-        'appointments_query' => true,
-        'patient_types' => [wpEntry('patient_types', 'pt-adult', ['title' => 'Adults'])],
-        'clinical_video_url' => 'https://www.youtube.com/watch?v=x',
-        'podcast_guest_name_uams_health_talk' => "Leonard 'Bones' McCoy",
-        'language' => ['en', 'es'],
-        'conditions' => [wpEntry('clinical_conditions', 'cond-b', ['title' => 'Bradycardia']), wpEntry('clinical_conditions', 'cond-a', ['title' => 'Arrhythmia'])],
-        'treatments' => [wpEntry('clinical_services', 'svc-a', ['title' => 'Ablation'])],
-        'expertise' => [wpEntry('clinical_expertise', 'exp-a', ['title' => 'Electrophysiology'])],
-        'education' => [['type' => 'post_secondary', 'degree_free_text' => 'MD', 'notes' => 'Honors']],
-        'training' => [['type' => 'medical_residency', 'specialty_free_text' => 'Internal Medicine']],
-        'job_title' => [['type' => 'faculty_role_title', 'title' => ['mode' => 'unstructured', 'value' => 'Professor']]],
-        'research_interests_free_text' => 'Rhythm',
-        'research_publication_select' => [['pubmed_information' => 'McCoy L. A paper. 2260.']],
-        'pubmed_author_id' => 'mccoy l',
-        'research_publication_display_count' => 5,
-    ]);
-    $mccoy->saveQuietly();
-}
-
-/**
- * A saved entry by id.
- */
-function wpFind(string $id): EntryInstance
-{
-    $entry = Entry::find($id);
-
-    return $entry instanceof EntryInstance ? $entry : throw new RuntimeException("The entry [{$id}] is missing.");
-}
-
-/**
- * McCoy's entry.
- */
-function wpMccoy(): EntryInstance
-{
-    return wpFind('prov-mccoy');
-}
-
-/**
- * The NPI the index answers for its first provider.
- */
-function wpFirstNpi(): mixed
-{
-    return mustBeArray(wpIndex()[0]['provider_meta'] ?? null, 'provider_meta')['physician_npi'] ?? null;
-}
-
-/**
- * A response's JSON with objects kept as objects, and every object keyed by WordPress id reduced to its fullest entry keyed `{id}`, so the shape does not record ids.
- *
- * @param  mixed  $value  The decoded JSON.
- * @return mixed The JSON, with the id keys replaced.
- */
-function wpShapeable(mixed $value): mixed
-{
-    if (is_array($value)) {
-        return array_map(wpShapeable(...), $value);
-    }
-
-    if (! $value instanceof stdClass) {
-        return $value;
-    }
-
-    $copy = new stdClass;
-    foreach (get_object_vars($value) as $key => $child) {
-        $copy->{$key} = wpShapeable($child);
-    }
-
-    foreach (['physician_locations', 'physician_conditions', 'physician_treatments', 'physician_expertise', 'physician_pubmed'] as $keyedById) {
-        if (isset($copy->{$keyedById}) && $copy->{$keyedById} instanceof stdClass) {
-            // Keep the fullest entry: a location without a map has no pin or directions
-            $fullest = null;
-            foreach (get_object_vars($copy->{$keyedById}) as $child) {
-                $fullest = $child instanceof stdClass && (! $fullest instanceof stdClass || count(get_object_vars($child)) > count(get_object_vars($fullest))) ? $child : $fullest;
-            }
-
-            $copy->{$keyedById} = (object) ['{id}' => $fullest];
-        }
-    }
-
-    return $copy;
-}
-
-/**
- * The decoded post list of a successful index request.
- *
- * @return list<array<string, mixed>>
- */
-function wpIndex(string $query = ''): array
-{
-    /** @var list<array<string, mixed>> */
-    return mustBeArray(test()->getJson('/wp-json/wp/v2/provider'.$query)->assertOk()->json(), 'the post list');
-}
-
 it('answers a bare list of WordPress post objects at the WordPress path, only for exposable providers', function (): void {
     wpCast();
 
@@ -242,7 +81,7 @@ it('keeps the shape the snapshot records, and the v1 set its envelope', function
 it('builds provider_meta as WordPress does, NPI and gender included', function (): void {
     wpCast();
 
-    $meta = mustBeArray(wpIndex()[0]['provider_meta'] ?? null, 'provider_meta');
+    $meta = mustBeArray(wpIndex($this)[0]['provider_meta'] ?? null, 'provider_meta');
 
     expect($meta)
         ->toMatchArray([
@@ -325,12 +164,12 @@ it('pages, and filters by slug and include, as WordPress does', function (): voi
 
     $this->getJson('/wp-json/wp/v2/provider?per_page=1&page=2')->assertOk()->assertHeader('X-WP-Total', '2')->assertHeader('X-WP-TotalPages', '2')->assertJsonCount(1);
 
-    expect(array_column(wpIndex('?per_page=100'), 'id'))->toEqualCanonicalizing([4242, 17])
-        ->and(array_column(wpIndex('?slug=james-kirk'), 'id'))->toBe([17])
-        ->and(array_column(wpIndex('?slug[]=james-kirk&slug[]=leonard-mccoy'), 'id'))->toEqualCanonicalizing([4242, 17])
-        ->and(array_column(wpIndex('?include=4242'), 'id'))->toBe([4242])
-        ->and(array_column(wpIndex('?include=1,17'), 'id'))->toBe([17])
-        ->and(wpIndex('?slug=nobody'))->toBe([]);
+    expect(array_column(wpIndex($this, '?per_page=100'), 'id'))->toEqualCanonicalizing([4242, 17])
+        ->and(array_column(wpIndex($this, '?slug=james-kirk'), 'id'))->toBe([17])
+        ->and(array_column(wpIndex($this, '?slug[]=james-kirk&slug[]=leonard-mccoy'), 'id'))->toEqualCanonicalizing([4242, 17])
+        ->and(array_column(wpIndex($this, '?include=4242'), 'id'))->toBe([4242])
+        ->and(array_column(wpIndex($this, '?include=1,17'), 'id'))->toBe([17])
+        ->and(wpIndex($this, '?slug=nobody'))->toBe([]);
 
     $this->getJson('/wp-json/wp/v2/provider?page=3')->assertStatus(400)->assertJsonPath('code', 'rest_post_invalid_page_number');
 
@@ -341,16 +180,16 @@ it('pages, and filters by slug and include, as WordPress does', function (): voi
 
 it('serves a saved change to a watched entry on the next request', function (): void {
     wpCast();
-    expect(wpFirstNpi())->toBe('1234567890');
+    expect(wpFirstNpi($this))->toBe('1234567890');
 
     $mccoy = wpMccoy();
     $mccoy->set('npi', '1111111111');
     $mccoy->saveQuietly();
 
-    expect(wpFirstNpi())->toBe('1234567890');
+    expect(wpFirstNpi($this))->toBe('1234567890');
 
     $mccoy->save();
-    expect(wpFirstNpi())->toBe('1111111111');
+    expect(wpFirstNpi($this))->toBe('1111111111');
 });
 
 it('registers the set whichever add-on serves the Find a Doc set, with no envelope, at the WordPress routes', function (): void {
@@ -359,46 +198,6 @@ it('registers the set whichever add-on serves the Find a Doc set, with no envelo
     expect(array_map(fn (EndpointDefinition $definition): ?string => $definition->route, $definitions))->toBe(['wp-json/wp/v2/provider', 'wp-json/wp/v2/provider/{id}'])
         ->and(array_map(fn (EndpointDefinition $definition): bool => $definition->envelope, $definitions))->toBe([false, false])
         ->and(array_map(fn (EndpointDefinition $definition): int => (int) $definition->cacheTtl, $definitions))->toBe([0, 0]);
-});
-
-it('crops the portrait on its focal point to both WordPress sizes, as absolute URLs', function (): void {
-    wpCast();
-
-    // A portraits container on a disk of this test's own, holding one image with a focal point
-    $root = fadApiStacheDirectory().'/portraits-disk';
-    config()->set('filesystems.disks.wp-portraits', ['driver' => 'local', 'root' => $root, 'url' => '/portraits']);
-    app('files')->ensureDirectoryExists($root);
-    // A 1 by 1 JPEG with its metadata, focal point included, already written: Statamic then reads
-    // the metadata instead of decoding the image, and the asset is never saved, since saving clears
-    // its Glide cache through an image driver; CI runners without GD can run this test
-    copy(dirname(__DIR__, 2).'/Fixtures/FindADoc/portrait.jpg', $root.'/mccoy.jpg');
-    app('files')->ensureDirectoryExists($root.'/.meta');
-    file_put_contents($root.'/.meta/mccoy.jpg.yaml', "data:\n  focus: 30-60-1\nsize: 160\nlast_modified: 1735000000\nwidth: 1\nheight: 1\nmime_type: image/jpeg\nduration: null\n");
-    $container = new AssetContainerInstance;
-    $container->handle('portraits');
-    $container->disk('wp-portraits');
-    $container->save();
-
-    $asset = Asset::find('portraits::mccoy.jpg');
-    if (! $asset instanceof AssetInstance) {
-        throw new RuntimeException('The portrait is missing.');
-    }
-
-    $mccoy = wpMccoy();
-    $mccoy->set('portrait', 'mccoy.jpg');
-    $mccoy->saveQuietly();
-
-    $post = wpIndex()[0];
-    $meta = mustBeArray($post['provider_meta'] ?? null, 'provider_meta');
-    foreach (['physician_thumbnail' => [253, 337], 'physician_photo' => [778, 1038]] as $key => [$width, $height]) {
-        $url = mustBeString($meta[$key] ?? null, $key);
-        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
-
-        expect($url)->toStartWith('http')
-            ->and($query)->toMatchArray(['w' => (string) $width, 'h' => (string) $height, 'fit' => 'crop-30-60-1']);
-    }
-
-    expect($post['class_list'] ?? null)->toContain('has-post-thumbnail');
 });
 
 it('serves only the published, visible locations and linked entries', function (): void {
@@ -413,7 +212,7 @@ it('serves only the published, visible locations and linked entries', function (
     $mccoy->set('conditions', [...mustBeArray($mccoy->get('conditions'), 'conditions'), $draft, $hidden]);
     $mccoy->saveQuietly();
 
-    $meta = mustBeArray(wpIndex()[0]['provider_meta'] ?? null, 'provider_meta');
+    $meta = mustBeArray(wpIndex($this)[0]['provider_meta'] ?? null, 'provider_meta');
 
     expect($meta['physician_conditions_list'])->toBe('Arrhythmia, Bradycardia')
         ->and(array_keys(mustBeArray($meta['physician_conditions'], 'conditions')))->not->toContain(WordPressPostId::derive('cond-draft'), WordPressPostId::derive('cond-hidden'));
@@ -422,14 +221,15 @@ it('serves only the published, visible locations and linked entries', function (
 it('escapes a location title in the directions link', function (): void {
     wpCast();
     $location = wpFind('loc-heart');
-    $location->set('title', 'Clinic "A" & <B>');
+    $location->set('title', 'Clinic "A" & <B> &amp; C');
     $location->saveQuietly();
 
-    $meta = mustBeArray(wpIndex()[0]['provider_meta'] ?? null, 'provider_meta');
+    $meta = mustBeArray(wpIndex($this)[0]['provider_meta'] ?? null, 'provider_meta');
     $heart = mustBeArray(mustBeArray($meta['physician_locations'] ?? null, 'locations')[WordPressPostId::derive('loc-heart')] ?? null, 'the clinic');
 
-    expect($heart['location_directions'])->toContain('aria-label="Get Directions to Clinic &quot;A&quot; &amp; &lt;B&gt;"')
-        ->and($heart['title'])->toBe('Clinic "A" & <B>');
+    // An entity already in the title is kept, as WordPress's `esc_attr()` keeps it
+    expect($heart['location_directions'])->toContain('aria-label="Get Directions to Clinic &quot;A&quot; &amp; &lt;B&gt; &amp; C"')
+        ->and($heart['title'])->toBe('Clinic "A" & <B> &amp; C');
 });
 
 it('answers an empty list, not an error, for any page of no posts, and reads included ids as numbers', function (): void {
@@ -437,6 +237,6 @@ it('answers an empty list, not an error, for any page of no posts, and reads inc
 
     $this->getJson('/wp-json/wp/v2/provider?slug=nobody&page=2')->assertOk()->assertExactJson([])->assertHeader('X-WP-Total', '0')->assertHeader('X-WP-TotalPages', '0');
 
-    expect(array_column(wpIndex('?include=004242'), 'id'))->toBe([4242])
-        ->and(wpIndex('?include=abc'))->toBe([]);
+    expect(array_column(wpIndex($this, '?include=004242'), 'id'))->toBe([4242])
+        ->and(wpIndex($this, '?include=abc'))->toBe([]);
 });

@@ -32,12 +32,15 @@ final class WordPressPostId
     {
         $source = $entry->get('wordpress_source');
         $id = \is_array($source) ? ($source['id'] ?? null) : null;
-        if (\is_int($id) && $id > 0) {
-            return $id;
+        // An id stored as digits is read as a number. With `||` an integer whose character code is a
+        // digit (48 to 57) would be cast as well, to itself, so the result is the same
+        // @pest-mutate-ignore: BooleanAndToBooleanOr
+        if (\is_string($id) && ctype_digit($id)) {
+            $id = (int) $id;
         }
 
-        if (\is_string($id) && ctype_digit($id) && (int) $id > 0) {
-            return (int) $id;
+        if (\is_int($id) && $id > 0) {
+            return $id;
         }
 
         $entryId = $entry->id();
@@ -53,6 +56,8 @@ final class WordPressPostId
      */
     public static function derive(string $entryId): int
     {
+        // Ten hex digits are 40 bits, which `hexdec()` always gives as an integer; the cast only narrows its type
+        // @pest-mutate-ignore: RemoveIntegerCast
         return self::DERIVED_FLOOR + (int) hexdec(substr(sha1($entryId), 0, 10));
     }
 }

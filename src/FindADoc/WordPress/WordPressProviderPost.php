@@ -70,7 +70,9 @@ final class WordPressProviderPost
         $link = $person->absoluteUrl();
         $link = \is_string($link) ? $link : '';
 
+        // Statamic gives a Carbon here; its return is untyped, so anything else is read as now
         $modified = $person->lastModified();
+        // @pest-mutate-ignore: InstanceOfToTrue
         $modified = $modified instanceof CarbonInterface ? $modified : Carbon::now();
 
         $date = $person->hasDate() ? $person->date() : null;
@@ -113,18 +115,7 @@ final class WordPressProviderPost
     }
 
     /**
-     * The id of a post object this class built, as text.
-     *
-     * @param  array<string, mixed>  $post  The post object.
-     * @return string The id, or empty when it has none.
-     */
-    public static function idOf(array $post): string
-    {
-        return \is_int($post['id'] ?? null) ? (string) $post['id'] : '';
-    }
-
-    /**
-     * A moment as WordPress writes a post's local date: the application's time zone, no offset.
+     * A moment as WordPress writes a post's local date: the application's time zone, or UTC when it is not a string, no offset.
      *
      * @param  CarbonInterface  $moment  The moment.
      * @return string The date, such as `2026-12-24T10:00:00`.
@@ -133,7 +124,7 @@ final class WordPressProviderPost
     {
         $zone = config('app.timezone');
 
-        return $moment->copy()->setTimezone(\is_string($zone) && $zone !== '' ? $zone : 'UTC')->format('Y-m-d\TH:i:s');
+        return $moment->copy()->setTimezone(\is_string($zone) ? $zone : 'UTC')->format('Y-m-d\TH:i:s');
     }
 
     /**

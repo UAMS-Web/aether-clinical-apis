@@ -9,6 +9,7 @@ use Illuminate\Contracts\Config\Repository as Config;
 use Statamic\Entries\Entry;
 use UAMSWeb\Aether\ClinicalApis\ClinicalApiRegistry;
 use UAMSWeb\Aether\ClinicalApis\EndpointDefinition;
+use UAMSWeb\Aether\ClinicalApis\FindADoc\FindADocEndpoints;
 use UAMSWeb\Aether\ClinicalApis\FindADoc\FindADocProviderRepository;
 use UAMSWeb\Aether\ClinicalApis\Http\EndpointCacheGeneration;
 use UAMSWeb\Aether\ClinicalApis\Http\EndpointCacheKey;
@@ -50,18 +51,20 @@ final class WordPressProviderPosts
      */
     public function all(): array
     {
-        $ttl = $this->config->get('find_a_doc_api.index_cache_ttl');
-        $ttl = \is_int($ttl) ? $ttl : 300;
-
+        $ttl = FindADocEndpoints::indexCacheTtl($this->config);
         $definition = $this->registry->find(WordPressProviderEndpoints::INDEX);
-
-        if ($ttl <= 0 || ! $definition instanceof EndpointDefinition) {
+        if ($ttl === 0 || ! $definition instanceof EndpointDefinition) {
             return $this->build();
         }
 
+        // The index endpoint caches nothing itself, so no key of its own can match this one; the
+        // parameter keeps the key apart should the index ever cache its responses
+        // @pest-mutate-ignore: RemoveArrayItem
+        $key = EndpointCacheKey::for($definition, ['posts' => 'all'], $this->generation->current($definition));
+
         /** @var list<array<string, mixed>> */
         return $this->cache->remember(
-            EndpointCacheKey::for($definition, ['posts' => 'all'], $this->generation->current($definition)),
+            $key,
             $ttl,
             fn (): array => $this->build(),
         );
