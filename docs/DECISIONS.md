@@ -169,3 +169,13 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 
 **Companion.** None.
 
+## 2026-12-24: A change a `v1` client could break on is a `v2` registration; the guide's code is the tested code (#11)
+
+**Decision.** An endpoint's version is a promise about its payload and path. A change that every client of the version keeps working through ships in the same version: an added key (with `allowedKeys` and the snapshot updated), a different value of the same type, a faster or cached answer. A change a client could break on is registered as a new version beside the old one, with its own key: a removed, renamed or moved key, a changed type or meaning, a changed path, route parameter or set of records served, or a status code the endpoint did not answer before. The old version is marked `deprecated` with a `sunset` and removed once the sunset has passed and the app no longer reads it. The wiki guide's worked example is extracted from the page by the tests (each PHP block marked `<!-- guide-example -->`) and run as a host would load it, and the provider page's field table is compared with a live payload.
+
+**Why.** The app in people's hands keeps reading the version it was built against, and JSON clients ignore a key they do not read, so only a removal or a change can break one. Testing the page's own code, rather than a copy of it, means the guide cannot drift without a red test.
+
+**Rejected.** Treating an added key as breaking, which would make every new field a new version. Keeping the guide's example in a fixture file and quoting it, which needs a second check that the quote matches.
+
+**Companion.** None.
+

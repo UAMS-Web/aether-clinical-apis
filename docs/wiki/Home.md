@@ -1,17 +1,14 @@
-Replace this paragraph with what the add-on does and who it is for.
+Aether Clinical APIs serves a versioned, read-only registry of clinical API endpoints from a Statamic site: the provider data the UAMS Health app reads, and any endpoint a host or another add-on registers. It is for developers who add or maintain those endpoints, and for the app team that reads them.
 
-This wiki holds the documentation: a walkthrough, task guides by role, the reference, and troubleshooting. The [README](https://github.com/UAMS-Web/aether-clinical-apis#readme) keeps an overview, the requirements and installation.
-
-The pages in this folder are skeletons, one per page shape the `github-wiki` skill describes. Copy each, fill it in, rename it for its subject, and keep Home, the sidebar and the footer listing the same pages under the same labels.
+The [README](https://github.com/UAMS-Web/aether-clinical-apis#readme) keeps an overview, the requirements and installation. This wiki holds the guide, the reference and troubleshooting.
 
 ## Getting started
 
 - [Installation (README)](https://github.com/UAMS-Web/aether-clinical-apis#installation): add the package to a Statamic install.
-- [Walkthrough](Walkthrough.md): a first use of the add-on, from nothing to a visible result.
 
 ## Guides
 
-- [Task guide](Task-guide.md): one task, the steps, and the reference it used.
+- [Register an endpoint](Register-an-endpoint.md): serve a new endpoint from a host service provider, cache it, pin its payload with a contract test, and version a change.
 
 ## Troubleshooting
 
@@ -19,7 +16,8 @@ The pages in this folder are skeletons, one per page shape the `github-wiki` ski
 
 ## Reference
 
-- [Reference](Reference.md): every setting, tag, command or permission of one area.
+- [Reference](Reference.md): the configuration, every argument of an endpoint definition, responses, caching, contract tests and the commands.
+- [Provider endpoints](Provider-endpoints.md): the Find a Doc provider endpoints, their settings and every field they return.
 
 ## Project
 

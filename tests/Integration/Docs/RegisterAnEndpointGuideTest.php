@@ -1,0 +1,84 @@
+<?php
+
+declare(strict_types=1);
+
+use UAMSWeb\Aether\ClinicalApis\ClinicalApiRegistry;
+use UAMSWeb\Aether\ClinicalApis\Testing\AssertsClinicalApiContract;
+use UAMSWeb\Aether\ClinicalApis\Tests\TestCase;
+
+uses(AssertsClinicalApiContract::class);
+
+/**
+ * The wiki guide's worked example, run from the page's own code: the handler
+ * and the provider that registers it, as a host would load them.
+ *
+ * @command vendor/bin/pest tests/Integration/Docs/RegisterAnEndpointGuideTest.php
+ */
+beforeAll(function (): void {
+    TestCase::$extraProviders = [guideExampleClasses()[1]];
+});
+
+afterAll(function (): void {
+    TestCase::$extraProviders = [];
+});
+
+beforeEach(function (): void {
+    guideSetUp();
+    $this->snapshotDirectory = sys_get_temp_dir().'/guide-snapshots-'.uniqid('', true);
+});
+
+afterEach(function (): void {
+    guideTearDown();
+    app('files')->deleteDirectory($this->snapshotDirectory);
+});
+
+it('reads the four marked blocks of the guide: the handler, its provider, the versions provider and the v2 handler', function (): void {
+    expect(guideExampleClasses())->toBe([
+        'App\ClinicalApis\ListClinicLocations',
+        'App\Providers\ClinicApiServiceProvider',
+        'App\Providers\ClinicApiVersionsServiceProvider',
+        'App\ClinicalApis\ListClinicLocationsV2',
+    ]);
+});
+
+it('registers the endpoint the guide describes', function (): void {
+    $definition = app(ClinicalApiRegistry::class)->find('clinics.locations.index');
+
+    expect($definition?->uri())->toBe('v1/clinics/locations')
+        ->and($definition?->cacheTtl)->toBe(600)
+        ->and($definition?->watches)->toBe(['clinic_locations'])
+        ->and($definition?->allowedKeys)->toBe(['id' => null, 'slug' => null, 'title' => null, 'city' => null]);
+});
+
+it('answers the published locations by title, in the envelope, cached for ten minutes', function (): void {
+    guideLocation('b2', 'North Clinic', null);
+    guideLocation('a1', 'Main Clinic', 'Little Rock');
+    guideLocation('c3', 'Draft Clinic', 'Conway', published: false);
+
+    $this->getJson('/api/v1/clinics/locations')
+        ->assertOk()
+        ->assertHeader('Cache-Control', 'max-age=600, public')
+        ->assertExactJson(['version' => 'v1', 'data' => [
+            ['id' => 'a1', 'slug' => 'main-clinic', 'title' => 'Main Clinic', 'city' => 'Little Rock'],
+            ['id' => 'b2', 'slug' => 'north-clinic', 'title' => 'North Clinic', 'city' => null],
+        ]]);
+});
+
+it('answers a saved change at once, as the watched collection clears the cache', function (): void {
+    guideLocation('a1', 'Main Clinic', 'Little Rock');
+    $this->getJson('/api/v1/clinics/locations')->assertJsonCount(1, 'data');
+
+    guideLocation('b2', 'North Clinic', 'Jonesboro');
+
+    $this->getJson('/api/v1/clinics/locations')->assertJsonCount(2, 'data');
+});
+
+it('passes the contract test the guide shows', function (): void {
+    guideLocation('a1', 'Main Clinic', 'Little Rock');
+    $snapshot = $this->snapshotDirectory.'/clinic-locations.json';
+    $response = $this->getJson('/api/v1/clinics/locations')->assertOk();
+
+    $this->assertClinicalApiAllowedKeys($response, 'clinics.locations.index');
+    expect(fn () => $this->assertClinicalApiMatchesSnapshot($response, $snapshot))->toThrow('has been written');
+    $this->assertClinicalApiMatchesSnapshot($response, $snapshot);
+});
