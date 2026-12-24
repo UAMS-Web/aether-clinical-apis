@@ -179,3 +179,12 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 
 **Companion.** None.
 
+## 2026-12-24: A prune command deletes the endpoints' expired responses, from a store of their own on the file store (#31)
+
+**Decision.** `clinical_apis.cache_store` (`CLINICAL_APIS_CACHE_STORE`) names the cache store the endpoints' responses and cache generations are kept in, the application's default when unset. `php artisan clinical-apis:cache-prune`, scheduled by the host, deletes the endpoints' expired items from that store. On the database store it deletes the expired rows whose key begins with the store's prefix and `clinical_apis:`, so the table may be shared. On the file store it deletes the expired files of the store's directory, and fails, naming the reason, when that store is the application's default or shares its directory with another configured store. On any other store it does nothing, since those stores drop expired items themselves.
+
+**Why.** The file and database stores delete an expired item only when its key is read, and a cleared response's key never is. Deleting only expired items keeps live responses, which a flush would drop. A database row carries its key, so the endpoints' rows can be picked out of a shared table. A cache file carries only its expiry, so only a directory the endpoints have to themselves can be pruned without deleting another package's items.
+
+**Rejected.** A scheduled flush of a dedicated store, which drops live responses with the dead ones and, on a shared database table, the whole application cache. Deleting the previous generation's keys at clear time, which reaches only an endpoint with no route parameters. Pruning every expired file of the default store, which deletes items that are not the endpoints'. A key index per endpoint, for the race the #8 entry describes.
+
+**Companion.** None.

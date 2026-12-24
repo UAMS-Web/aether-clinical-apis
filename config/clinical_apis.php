@@ -33,4 +33,10 @@ return [
     // own. Edits become visible after at most this long. `0` turns caching off.
     'cache_ttl' => (int) env('CLINICAL_APIS_CACHE_TTL', 300),
 
+    // The cache store, from `config/cache.php`, the endpoints' responses are kept
+    // in; unset, the application's default store. On the file store, give them a
+    // store with a directory of its own so `clinical-apis:cache-prune` can delete
+    // the responses a clear leaves behind.
+    'cache_store' => env('CLINICAL_APIS_CACHE_STORE'),
+
 ];
