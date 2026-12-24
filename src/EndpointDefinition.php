@@ -27,6 +27,13 @@ final readonly class EndpointDefinition
     public string $path;
 
     /**
+     * The handles of the collections the endpoint reads, each once, in the order given.
+     *
+     * @var list<string>
+     */
+    public array $watches;
+
+    /**
      * Describe an endpoint.
      *
      * @param  string  $key  A unique key, also the route name's suffix, such as `find-a-doc.providers.index`.
@@ -40,8 +47,9 @@ final readonly class EndpointDefinition
      * @param  ?int  $cacheTtl  Seconds a response is cached, or null for the configured default.
      * @param  DateTimeInterface|bool  $deprecated  False while current; true, or the moment it was deprecated, once deprecated.
      * @param  ?DateTimeInterface  $sunset  When a deprecated endpoint stops answering, if that is known.
+     * @param  array<array-key, mixed>  $watches  The handles of the collections the endpoint reads; saving, deleting or reaching the scheduled date of one of their entries clears its cached responses.
      *
-     * @throws InvalidArgumentException When a segment, the action, the throttle or the cache time is not usable, or a sunset is set on an endpoint that is not deprecated.
+     * @throws InvalidArgumentException When a segment, the action, the throttle, the cache time or a watched handle is not usable, or a sunset is set on an endpoint that is not deprecated.
      */
     public function __construct(
         public string $key,
@@ -55,6 +63,7 @@ final readonly class EndpointDefinition
         public ?int $cacheTtl = null,
         public DateTimeInterface|bool $deprecated = false,
         public ?DateTimeInterface $sunset = null,
+        array $watches = [],
     ) {
         // Refuse a key that cannot name a route
         if (trim($key) === '') {
@@ -87,9 +96,24 @@ final readonly class EndpointDefinition
             throw new InvalidArgumentException("The clinical API endpoint [{$key}] has a sunset date but is not deprecated; deprecate it too.");
         }
 
-        // Normalize the method and the path
+        // Refuse a watched collection that is not a handle, and keep each handle once
+        $handles = [];
+        foreach ($watches as $handle) {
+            if (! \is_string($handle) || preg_match('/^[A-Za-z0-9_-]+$/', $handle) !== 1) {
+                $named = \is_string($handle) ? $handle : get_debug_type($handle);
+
+                throw new InvalidArgumentException("The clinical API endpoint [{$key}] watches [{$named}], which is not a collection handle.");
+            }
+
+            if (! \in_array($handle, $handles, true)) {
+                $handles[] = $handle;
+            }
+        }
+
+        // Normalize the method, the path and the watched collections
         $this->method = strtoupper($method);
         $this->path = trim($path, '/');
+        $this->watches = $handles;
     }
 
     /**

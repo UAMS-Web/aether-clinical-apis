@@ -16,6 +16,7 @@ use UAMSWeb\Aether\ClinicalApis\FindADoc\FindADocProviderRepository;
 use UAMSWeb\Aether\ClinicalApis\FindADoc\ProviderIndexEndpoint;
 use UAMSWeb\Aether\ClinicalApis\FindADoc\ProviderPayloadTransformer;
 use UAMSWeb\Aether\ClinicalApis\FindADoc\ProviderShowEndpoint;
+use UAMSWeb\Aether\ClinicalApis\Http\EndpointCacheGeneration;
 use UAMSWeb\Aether\ClinicalApis\Http\EndpointCacheKey;
 use UAMSWeb\Aether\ClinicalApis\ServiceProvider;
 
@@ -464,7 +465,7 @@ function fadApiIndexCacheKey(): string
 {
     $definition = app(ClinicalApiRegistry::class)->find('find-a-doc.providers.index') ?? throw new RuntimeException('The index is not registered.');
 
-    return EndpointCacheKey::for($definition, []);
+    return EndpointCacheKey::for($definition, [], app(EndpointCacheGeneration::class)->current($definition));
 }
 
 it('caches the index for the configured time', function (): void {
@@ -497,6 +498,26 @@ it('keeps the cached index for 300 seconds by default, and no longer', function 
     expect($kept)->toBe([true, false]);
 });
 
+it('rebuilds the cached index when a person, a location or a specialization is saved', function (string $collection): void {
+    fadApiCast();
+    $first = fadApiBody('/api/v1/find-a-doc/providers');
+
+    // A provider added quietly, with no event, stays out of the cached index
+    fadApiPerson('prov-kirk', 'james-kirk', 'James', 'Kirk');
+    $cached = fadApiBody('/api/v1/find-a-doc/providers');
+
+    // Then any entry of a watched collection is saved with its events
+    $entry = Entry::whereCollection($collection)->first();
+    if (! $entry instanceof EntryInstance) {
+        throw new RuntimeException("No {$collection} entry to save.");
+    }
+
+    $entry->save();
+
+    expect($cached)->toBe($first)
+        ->and(fadApiBody('/api/v1/find-a-doc/providers'))->not->toBe($first)->toContain('"id":"prov-kirk"');
+})->with(['people', 'clinical_locations', 'clinical_specializations']);
+
 it('does not cache the show', function (): void {
     fadApiCast();
 
@@ -506,7 +527,7 @@ it('does not cache the show', function (): void {
     // A change to the provider shows at once
     fadApiPerson('prov-mccoy', 'leonard-mccoy', 'Leonard', 'McCoy', ['pronouns' => 'they-them']);
 
-    expect(Cache::has(EndpointCacheKey::for($show, ['provider' => 'prov-mccoy'])))->toBeFalse()
+    expect(Cache::has(EndpointCacheKey::for($show, ['provider' => 'prov-mccoy'], app(EndpointCacheGeneration::class)->current($show))))->toBeFalse()
         ->and(fadApiBody('/api/v1/find-a-doc/providers/prov-mccoy'))->not->toBe($first)->toContain('"pronouns":"they-them"');
 });
 
@@ -515,7 +536,8 @@ it('reads the version, cache time and rate limit from the configuration', functi
 
     expect([$index->version, $index->cacheTtl, $index->throttlePerMinute])->toBe([$version, $ttl, $rateLimit])
         ->and([$show->version, $show->cacheTtl, $show->throttlePerMinute])->toBe([$version, 0, $rateLimit])
-        ->and([$index->uri(), $show->uri()])->toBe(["{$version}/find-a-doc/providers", "{$version}/find-a-doc/providers/{provider}"]);
+        ->and([$index->uri(), $show->uri()])->toBe(["{$version}/find-a-doc/providers", "{$version}/find-a-doc/providers/{provider}"])
+        ->and([$index->watches, $show->watches])->toBe([['people', 'clinical_locations', 'clinical_specializations'], ['people', 'clinical_locations', 'clinical_specializations']]);
 })->with([
     'the shipped defaults' => [require dirname(__DIR__, 3).'/config/find_a_doc_api.php', 'v1', 300, 60],
     'set values' => [['version' => 'v2', 'index_cache_ttl' => 60, 'rate_limit_per_minute' => 5], 'v2', 60, 5],

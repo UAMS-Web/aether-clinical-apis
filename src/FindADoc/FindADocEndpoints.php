@@ -32,6 +32,14 @@ final class FindADocEndpoints
     public const string SET = 'find-a-doc';
 
     /**
+     * The collections a provider's payload and eligibility read: the person, the
+     * locations that make them eligible, and the specializations named in it.
+     *
+     * @var list<string>
+     */
+    public const array WATCHES = ['people', 'clinical_locations', 'clinical_specializations'];
+
+    /**
      * The provider of `uams-web/aether-clinical`, which served these routes itself.
      */
     public const string AETHER_CLINICAL_PROVIDER = ServiceProvider::class;
@@ -70,6 +78,7 @@ final class FindADocEndpoints
                 description: 'Every provider eligible for a clinical profile and searchable.',
                 throttlePerMinute: $rateLimit,
                 cacheTtl: $ttl,
+                watches: self::WATCHES,
             ),
             new EndpointDefinition(
                 key: 'find-a-doc.providers.show',
@@ -80,6 +89,7 @@ final class FindADocEndpoints
                 description: 'One eligible, searchable provider by entry id.',
                 throttlePerMinute: $rateLimit,
                 cacheTtl: 0,
+                watches: self::WATCHES,
             ),
         ];
     }

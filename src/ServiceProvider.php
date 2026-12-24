@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace UAMSWeb\Aether\ClinicalApis;
 
+use Illuminate\Console\Command;
 use Statamic\Providers\AddonServiceProvider;
+use UAMSWeb\Aether\ClinicalApis\Console\ClearEndpointCacheCommand;
 use UAMSWeb\Aether\ClinicalApis\FindADoc\FindADocEndpoints;
 use UAMSWeb\Aether\ClinicalApis\Routing\EndpointRouteMounter;
 
@@ -47,6 +49,15 @@ class ServiceProvider extends AddonServiceProvider
      * and publishes this one itself under the key the endpoint sets read.
      */
     public const string CONFIG_FILE = __DIR__.'/../config/clinical_apis.php';
+
+    /**
+     * The add-on's Artisan commands.
+     *
+     * @var list<class-string<Command>>
+     */
+    protected $commands = [
+        ClearEndpointCacheCommand::class,
+    ];
 
     /**
      * The Find a Doc endpoint set's configuration file, merged under `find_a_doc_api`.

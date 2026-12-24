@@ -25,7 +25,10 @@ use UAMSWeb\Aether\ClinicalApis\EndpointDefinition;
  * encode), which is answered as `{"version": ..., "data": ...}`. With a cache
  * time above zero the data is kept under `EndpointCacheKey` for that many
  * seconds, so a repeat request within it does not call the handler, and the
- * response says `Cache-Control: max-age=<seconds>, public`. A handler may
+ * response says `Cache-Control: max-age=<seconds>, public`. The key carries
+ * the endpoint's cache generation, so clearing the endpoint's cache, when a
+ * watched entry changes or on command, makes the next request call the handler.
+ * A handler may
  * instead return a response, such as `EndpointResponse::notFound()`, which is
  * answered as it is and never cached; an exception it throws is never cached
  * either.
@@ -38,11 +41,13 @@ final class EndpointDispatcher
      * @param  ClinicalApiRegistry  $registry  The registered endpoints.
      * @param  Container  $container  Builds and calls the handlers.
      * @param  Cache  $cache  Keeps the endpoints' data.
+     * @param  EndpointCacheGeneration  $generation  Each endpoint's cache generation, which clearing replaces.
      */
     public function __construct(
         private readonly ClinicalApiRegistry $registry,
         private readonly Container $container,
         private readonly Cache $cache,
+        private readonly EndpointCacheGeneration $generation,
     ) {}
 
     /**
@@ -76,7 +81,7 @@ final class EndpointDispatcher
             // zero or less, so the lower bound of this comparison is an equivalent mutant
             // @pest-mutate-ignore: GreaterToGreaterOrEqual, DecrementInteger
             $data = $ttl > 0
-                ? $this->cache->remember(EndpointCacheKey::for($definition, $route->originalParameters()), $ttl, $build)
+                ? $this->cache->remember(EndpointCacheKey::for($definition, $route->originalParameters(), $this->generation->current($definition)), $ttl, $build)
                 : $build();
         } catch (EndpointAnswered $endpointAnswered) {
             return $this->markDeprecation($endpointAnswered->response, $definition);

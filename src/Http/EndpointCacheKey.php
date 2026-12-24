@@ -12,25 +12,28 @@ use UAMSWeb\Aether\ClinicalApis\EndpointDefinition;
 final class EndpointCacheKey
 {
     /**
-     * The key for an endpoint and the route parameters of one request.
+     * The key for an endpoint, its cache generation and the route parameters of one request.
      *
-     * The set and version hold no colon, and the parameters end the key as a
-     * fixed-length hash, so no two endpoints or parameter sets share a key. The
-     * parameters are sorted by name first, so their order does not matter.
+     * The set and version hold no colon, and the generation and the parameters
+     * end the key as fixed-length hashes, so no two endpoints, generations or
+     * parameter sets share a key. The parameters are sorted by name first, so
+     * their order does not matter.
      *
      * @param  EndpointDefinition  $definition  The endpoint.
      * @param  array<array-key, mixed>  $parameters  The request's route parameters, as given in the URL.
-     * @return string The key, such as `clinical_apis:find-a-doc:v1:find-a-doc.providers.show:<hash>`.
+     * @param  string  $generation  The endpoint's cache generation, from `EndpointCacheGeneration`.
+     * @return string The key, such as `clinical_apis:find-a-doc:v1:find-a-doc.providers.show:<hash>:<hash>`.
      */
-    public static function for(EndpointDefinition $definition, array $parameters): string
+    public static function for(EndpointDefinition $definition, array $parameters, string $generation): string
     {
         ksort($parameters);
 
         return \sprintf(
-            'clinical_apis:%s:%s:%s:%s',
+            'clinical_apis:%s:%s:%s:%s:%s',
             $definition->set,
             $definition->version,
             $definition->key,
+            hash('xxh128', $generation),
             hash('xxh128', json_encode($parameters, JSON_THROW_ON_ERROR)),
         );
     }

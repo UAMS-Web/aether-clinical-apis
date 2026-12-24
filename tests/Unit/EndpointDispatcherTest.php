@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use UAMSWeb\Aether\ClinicalApis\ClinicalApiRegistry;
 use UAMSWeb\Aether\ClinicalApis\EndpointDefinition;
+use UAMSWeb\Aether\ClinicalApis\Http\EndpointCacheGeneration;
 use UAMSWeb\Aether\ClinicalApis\Http\EndpointDispatcher;
 use UAMSWeb\Aether\ClinicalApis\Tests\Fixtures\CountingController;
 use UAMSWeb\Aether\ClinicalApis\Tests\Fixtures\EchoController;
@@ -37,7 +38,9 @@ function dispatcherFor(?EndpointDefinition $definition, ?Container $container = 
         $registry->register($definition);
     }
 
-    return new EndpointDispatcher($registry, $container ?? new Container, new CacheRepository(new ArrayStore));
+    $cache = new CacheRepository(new ArrayStore);
+
+    return new EndpointDispatcher($registry, $container ?? new Container, $cache, new EndpointCacheGeneration($cache));
 }
 
 /**
