@@ -209,8 +209,8 @@ final class PruneEndpointCacheCommand extends Command
      */
     private static function overlaps(string $one, string $other): bool
     {
-        $a = rtrim(self::normalizedPath($one), '/').'/';
-        $b = rtrim(self::normalizedPath($other), '/').'/';
+        $a = self::normalizedPath($one).'/';
+        $b = self::normalizedPath($other).'/';
 
         return str_starts_with($a, $b) || str_starts_with($b, $a);
     }
@@ -224,7 +224,7 @@ final class PruneEndpointCacheCommand extends Command
      * below the part that exists is kept as written, not collapsed.
      *
      * @param  string  $path  A directory path.
-     * @return string The path, resolved as far as it exists, with `/` separators.
+     * @return string The path, resolved as far as it exists, with `/` separators and no trailing one, so `/` itself comes back empty.
      */
     private static function normalizedPath(string $path): string
     {
@@ -241,7 +241,7 @@ final class PruneEndpointCacheCommand extends Command
         // and two existing nested store directories catch it on Windows. The walk stops at a root,
         // which exists, so the unresolved fallback is reached only by a path with no existing ancestor
         // @pest-mutate-ignore: UnwrapStrReplace, FalseToTrue
-        return str_replace('\\', '/', ($resolved === false ? $current : $resolved).$below);
+        return rtrim(str_replace('\\', '/', ($resolved === false ? $current : $resolved).$below), '/');
     }
 
     /**
