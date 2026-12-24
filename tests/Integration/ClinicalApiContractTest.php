@@ -130,3 +130,22 @@ it('reads a response whose data is a scalar as holding no key, and snapshots its
     $this->assertClinicalApiAllowedKeys($response, []);
     $this->assertClinicalApiMatchesSnapshot($response, $snapshot);
 });
+
+it('fails, saying so, when the snapshot path is a directory', function (): void {
+    mkdir($this->snapshotDirectory.'/taken', 0o777, true);
+
+    expect(fn () => $this->assertClinicalApiMatchesSnapshot(['id' => 1], $this->snapshotDirectory.'/taken'))
+        ->toThrow("The clinical API snapshot [{$this->snapshotDirectory}/taken] does not exist and could not be written.");
+});
+
+it('fails a response whose JSON is a list, not an envelope', function (): void {
+    $response = TestResponse::fromBaseResponse(new JsonResponse([['data' => 1]]));
+
+    expect(fn () => $this->assertClinicalApiNoDeniedKeys($response))
+        ->toThrow('The response is not a clinical API envelope: its JSON has no `data`.');
+});
+
+it('refuses a declared list with an invalid entry, naming where', function (): void {
+    expect(fn () => $this->assertClinicalApiAllowedKeys(['id' => 1], ['']))
+        ->toThrow(InvalidArgumentException::class, 'The clinical API endpoint [given in the test] declares an allowed key at the top level');
+});

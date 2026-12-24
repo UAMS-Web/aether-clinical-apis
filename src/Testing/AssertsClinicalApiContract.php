@@ -81,6 +81,8 @@ trait AssertsClinicalApiContract
         if (! is_file($snapshot)) {
             $directory = \dirname($snapshot);
             $shape = json_encode(ContractShape::shape($data), JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n";
+            // The directory's mode is not observable through the assertion, and the umask narrows it anyway
+            // @pest-mutate-ignore: DecrementInteger
             $written = (is_dir($directory) || @mkdir($directory, 0o777, true)) && @file_put_contents($snapshot, $shape) !== false;
 
             Assert::fail($written
@@ -89,6 +91,9 @@ trait AssertsClinicalApiContract
         }
 
         // Compare the payload with the stored shape, naming each departure
+        // The file was just found, so the read gives a string, and no snapshot nests near the depth limit:
+        // the cast's and the depth's mutants are equivalent
+        // @pest-mutate-ignore: RemoveStringCast, DecrementInteger, IncrementInteger
         $stored = json_decode((string) file_get_contents($snapshot), false, 512, JSON_THROW_ON_ERROR);
         $mismatches = ContractShape::mismatches($stored, $data);
         Assert::assertSame(
@@ -111,6 +116,8 @@ trait AssertsClinicalApiContract
         }
 
         // Keep JSON objects as objects, so an object keyed `"0"` is not read as a list
+        // A test response's content is a string, so the cast's mutant is equivalent
+        // @pest-mutate-ignore: RemoveStringCast
         $body = json_decode((string) $payload->getContent(), false);
         if (! $body instanceof \stdClass || ! property_exists($body, 'data')) {
             Assert::fail('The response is not a clinical API envelope: its JSON has no `data`.');

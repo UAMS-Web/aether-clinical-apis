@@ -197,3 +197,15 @@ it('names a scalar where the snapshot recorded an object, and a type outside a r
         ->and(ContractShape::mismatches(contractStored([1, 'x']), [true]))->toBe(['[0]: number|string in the snapshot, bool now'])
         ->and(ContractShape::mismatches(contractStored('x'), 5))->toBe(['the payload: string in the snapshot, number now']);
 });
+
+it('merges two non-empty lists into one element shape, and an object with a scalar or a list into mixed', function (): void {
+    expect(json_encode(ContractShape::shape([['x'], [1, null]])))->toBe('[["number|string"]]')
+        ->and(json_encode(ContractShape::shape([['a' => 1], 'x'])))->toBe('["mixed"]')
+        ->and(json_encode(ContractShape::shape([['a' => 1], [1]])))->toBe('["mixed"]');
+});
+
+it("names an object's numeric keys when comparing with a snapshot", function (): void {
+    $stored = json_decode('{"0": "string"}', false);
+
+    expect(ContractShape::mismatches($stored, json_decode('{"1": "x"}', false)))->toBe(['0: missing', '1: not in the snapshot']);
+});

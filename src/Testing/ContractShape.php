@@ -87,6 +87,9 @@ final class ContractShape
         $found = [];
         foreach (self::properties($payload) ?? [] as $name => $value) {
             $child = self::child($path, (string) $name);
+            // No denied name is a numeric string, so a loose comparison matches exactly what a strict one
+            // does: the strict flag's mutant is equivalent
+            // @pest-mutate-ignore: TrueToFalse
             if (\in_array(strtolower((string) $name), self::DENIED_KEYS, true)) {
                 $found[] = $child;
             }
@@ -133,7 +136,7 @@ final class ContractShape
         ksort($properties, SORT_STRING);
         $shape = new stdClass;
         foreach ($properties as $name => $value) {
-            $shape->{(string) $name} = self::shape($value);
+            $shape->{$name} = self::shape($value);
         }
 
         return $shape;
@@ -200,6 +203,9 @@ final class ContractShape
         // A stored scalar type: the value's type among those recorded
         $type = self::describe($payload);
 
+        // A type name is never a numeric string, so a loose comparison matches exactly what a strict one does:
+        // the strict flag's mutant is equivalent
+        // @pest-mutate-ignore: TrueToFalse
         return \is_string($shape) && \in_array($type, explode('|', $shape), true) ? [] : ["{$where}: ".(\is_string($shape) ? $shape : get_debug_type($shape))." in the snapshot, {$type} now"];
     }
 
@@ -232,7 +238,7 @@ final class ContractShape
 
         // Two objects: every key either holds
         if ($first instanceof stdClass && $second instanceof stdClass) {
-            $keys = array_unique([...array_keys(get_object_vars($first)), ...array_keys(get_object_vars($second))]);
+            $keys = [...array_keys(get_object_vars($first)), ...array_keys(get_object_vars($second))];
             sort($keys, SORT_STRING);
             $merged = new stdClass;
             foreach ($keys as $key) {
