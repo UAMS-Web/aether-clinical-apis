@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 use Carbon\Carbon;
 use Illuminate\Config\Repository;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Statamic\Entries\Entry as EntryInstance;
 use Statamic\Facades\Collection as CollectionFacade;
 use UAMSWeb\Aether\ClinicalApis\ClinicalApiRegistry;
 use UAMSWeb\Aether\ClinicalApis\FindADoc\FindADocProviderRepository;
+use UAMSWeb\Aether\ClinicalApis\FindADoc\WordPress\WordPressError;
+use UAMSWeb\Aether\ClinicalApis\FindADoc\WordPress\WordPressPostId;
 use UAMSWeb\Aether\ClinicalApis\FindADoc\WordPress\WordPressProviderEndpoints;
 use UAMSWeb\Aether\ClinicalApis\FindADoc\WordPress\WordPressProviderIndexEndpoint;
 use UAMSWeb\Aether\ClinicalApis\FindADoc\WordPress\WordPressProviderPost;
@@ -19,6 +23,8 @@ use UAMSWeb\Aether\ClinicalApis\ServiceProvider;
 use UAMSWeb\Aether\ClinicalApis\Tests\TestCase;
 
 covers(
+    WordPressError::class,
+    WordPressPostId::class,
     WordPressProviderIndexEndpoint::class,
     WordPressProviderShowEndpoint::class,
     WordPressProviderPost::class,
@@ -240,4 +246,47 @@ it('keeps the list in the store `clinical_apis.cache_store` names', function ():
 
     expect(Cache::store('wp_endpoints')->has($key))->toBeTrue()
         ->and(Cache::store('array')->has($key))->toBeFalse();
+});
+
+it('writes an empty slug and title for an entry with neither', function (): void {
+    $chapel = wpChapel(['title' => ['not' => 'a title']]);
+    $chapel->slug(null);
+
+    $post = app(WordPressProviderPost::class)->toArray($chapel);
+
+    expect([$post['slug'], $post['title']])->toBe(['', ['rendered' => '']]);
+});
+
+it('reads the query as WordPress does where no middleware has trimmed it or emptied it to null', function (array $query, int $count): void {
+    wpProviders([1 => 1_700_000_001, 2 => 1_700_000_002]);
+    $response = app(WordPressProviderIndexEndpoint::class)(Request::create('/wp-json/wp/v2/provider', 'GET', $query));
+
+    expect($response->getStatusCode())->toBe(200)
+        ->and(mustBeArray($response->getData(true), 'the post list'))->toHaveCount($count);
+})->with([
+    'an empty page size and page' => [['per_page' => '', 'page' => ''], 2],
+    'a slug with spaces around it' => [['slug' => [' provider-1 ']], 1],
+    'a slug list of nothing but blanks and arrays' => [['slug' => ['', ' ', ['provider-1']]], 2],
+    'an include list of a blank and an id' => [['include' => ['', '2']], 1],
+]);
+
+it('takes a WordPress id only when it is a whole number above 0, and derives one otherwise', function (mixed $stored, ?int $expected): void {
+    $chapel = wpChapel(['wordpress_source' => ['id' => $stored]]);
+
+    expect(app(WordPressPostId::class)->of($chapel))->toBe($expected ?? WordPressPostId::derive('prov-chapel'));
+})->with([
+    'one' => [1, 1],
+    'one as a string' => ['1', 1],
+    'zero' => [0, null],
+    'zero as a string' => ['0', null],
+    'below zero' => [-5, null],
+    'digits then letters' => ['5abc', null],
+    'true' => [true, null],
+]);
+
+it('derives an id from an empty entry id for an entry with none', function (): void {
+    $entry = new EntryInstance;
+    $entry->collection('people');
+
+    expect(app(WordPressPostId::class)->of($entry))->toBe(WordPressPostId::derive(''));
 });

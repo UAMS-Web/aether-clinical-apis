@@ -53,7 +53,8 @@ final class WordPressProviderPosts
     {
         $ttl = FindADocEndpoints::indexCacheTtl($this->config);
         $definition = $this->registry->find(WordPressProviderEndpoints::INDEX);
-        if ($ttl === 0 || ! $definition instanceof EndpointDefinition) {
+        // A time of 0 keeps nothing: the store forgets a value put for 0 seconds
+        if (! $definition instanceof EndpointDefinition) {
             return $this->build();
         }
 

@@ -157,6 +157,20 @@ it('titles a resident, closes appointments, and names the residency program', fu
     'a chief resident' => [true, 'Medicine, Chief Resident'],
 ]);
 
+it('names the residency program with neither a department nor a year', function (): void {
+    $resident = wpChapel(['trainee_type' => 'resident', 'resident_academic_department' => [], 'resident_academic_year' => [], 'resident_chief_query' => false]);
+
+    expect(wpMeta($resident)['physician_residency_program'])->toBe(', ');
+});
+
+it('reads the portal from the first location only', function (): void {
+    wpChapel();
+    wpEntry('clinical_locations', 'loc-no-portal', ['title' => 'No Portal']);
+    $person = wpChapel(['clinical_locations' => ['loc-no-portal', 'loc-lab']]);
+
+    expect(wpMeta($person)['physician_portal'])->toBe(['name' => '', 'content' => '', 'url' => null]);
+});
+
 /**
  * @param  array<string, mixed>  $location  The location's data.
  * @param  array<string, mixed>  $expected  The values after the shared ones.

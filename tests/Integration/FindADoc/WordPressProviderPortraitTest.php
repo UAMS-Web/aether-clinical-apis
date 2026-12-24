@@ -7,8 +7,9 @@ use Statamic\Contracts\Imaging\ImageManipulator;
 use Statamic\Facades\Image;
 use Statamic\Imaging\GlideImageManipulator;
 use UAMSWeb\Aether\ClinicalApis\FindADoc\WordPress\WordPressProviderMeta;
+use UAMSWeb\Aether\ClinicalApis\FindADoc\WordPress\WordPressProviderPost;
 
-covers(WordPressProviderMeta::class);
+covers(WordPressProviderMeta::class, WordPressProviderPost::class);
 
 /**
  * The portrait URLs of the WordPress-shaped set (#44): cropped on the focal
@@ -64,7 +65,10 @@ it('leaves out a portrait that is missing, or that a manipulator other than Glid
     'a missing image' => [fn (): null => null, 'missing.jpg'],
     'an empty path first' => [fn (): null => null, ['', 'mccoy.jpg']],
     'no path' => [fn (): null => null, ['not' => 'a path']],
-    'a manipulator other than Glide' => [fn () => Image::shouldReceive('manipulate')->andReturn(Mockery::mock(ImageManipulator::class)), 'mccoy.jpg'],
+    'a manipulator other than Glide, which is not asked for a URL' => [function (): void {
+        Image::shouldReceive('manipulate')->andReturn(Mockery::mock(ImageManipulator::class));
+        Log::shouldReceive('warning')->never();
+    }, 'mccoy.jpg'],
     'an empty URL' => [function (): void {
         $glide = Mockery::mock(GlideImageManipulator::class);
         $glide->shouldReceive('width')->andReturnSelf();

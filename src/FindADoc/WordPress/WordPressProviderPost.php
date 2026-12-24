@@ -107,8 +107,8 @@ final class WordPressProviderPost
         $post['acf'] = [];
         $post['provider_meta'] = $meta;
         $post['_links'] = [
-            'self' => [['href' => URL::makeAbsolute('/'.self::ROUTE.'/'.$id)]],
-            'collection' => [['href' => URL::makeAbsolute('/'.self::ROUTE)]],
+            'self' => [['href' => URL::makeAbsolute(self::ROUTE.'/'.$id)]],
+            'collection' => [['href' => URL::makeAbsolute(self::ROUTE)]],
         ];
 
         return $post;

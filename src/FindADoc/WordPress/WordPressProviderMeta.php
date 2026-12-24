@@ -39,11 +39,11 @@ final class WordPressProviderMeta
     public const string RESIDENT_TITLE = 'Resident Physician';
 
     /**
-     * The portrait sizes WordPress crops, width and height: the thumbnail and the photo.
+     * The portrait sizes WordPress crops, width and height: the thumbnail and the photo, as the manipulator takes them.
      */
-    public const array THUMBNAIL_SIZE = [253, 337];
+    public const array THUMBNAIL_SIZE = ['253', '337'];
 
-    public const array PHOTO_SIZE = [778, 1038];
+    public const array PHOTO_SIZE = ['778', '1038'];
 
     /**
      * The publication count WordPress answers when none is set.
@@ -321,6 +321,8 @@ final class WordPressProviderMeta
             $html = '';
             foreach ($value as $set) {
                 $text = \is_array($set) ? ($set['text'] ?? null) : null;
+                // Concatenation converts a stringable object as the cast does; the cast keeps the type explicit
+                // @pest-mutate-ignore: RemoveStringCast
                 $html .= \is_string($text) ? $text : (\is_object($text) && method_exists($text, '__toString') ? (string) $text : '');
             }
 
@@ -393,7 +395,7 @@ final class WordPressProviderMeta
      * The URL of the person's portrait cropped to a size, or null when there is none.
      *
      * @param  Entry  $person  The person.
-     * @param  array{0: int, 1: int}  $size  The width and height.
+     * @param  array{0: string, 1: string}  $size  The width and height.
      * @return ?string The absolute URL.
      */
     private function portraitUrl(Entry $person, array $size): ?string
@@ -414,9 +416,7 @@ final class WordPressProviderMeta
         // A portrait whose URL cannot be built is left out and logged, as WordPress leaves out one it cannot size
         try {
             $manipulator = Image::manipulate($asset);
-            // The casts only meet the manipulator's documented types; Glide writes the same query either way
-            // @pest-mutate-ignore: RemoveStringCast
-            $url = $manipulator instanceof GlideImageManipulator ? $manipulator->width((string) $size[0])->height((string) $size[1])->fit('crop_focal')->build() : null;
+            $url = $manipulator instanceof GlideImageManipulator ? $manipulator->width($size[0])->height($size[1])->fit('crop_focal')->build() : null;
         } catch (Exception $exception) {
             Log::warning('The WordPress-shaped provider payload left out a portrait whose image URL could not be built.', [
                 'person' => $person->id(),
