@@ -12,6 +12,7 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use UAMSWeb\Aether\ClinicalApis\Http\EndpointCacheStore;
 
 /**
@@ -90,30 +91,22 @@ final class PruneEndpointCacheCommand extends Command
         $prefix = $store->getPrefix().EndpointCacheStore::KEY_PREFIX;
         $now = Carbon::now()->getTimestamp();
         $deleted = 0;
-        $after = null;
 
-        // Read the expired rows under the prefix a page at a time, after the last key read
-        do {
-            // The LIKE only narrows what is read: every key is checked against the prefix before it is
-            // deleted, so matching every key instead deletes the same rows, more slowly
-            // @pest-mutate-ignore: ConcatRemoveLeft
-            $query = $store->getConnection()->table($table)
-                ->where('expiration', '<=', $now)
-                ->where('key', 'like', $prefix.'%');
-            if (\is_string($after)) {
-                $query->where('key', '>', $after);
-            }
-
-            $page = $query->orderBy('key')->limit(self::DELETE_CHUNK)->pluck('key')->filter(fn (mixed $key): bool => \is_string($key));
-            $last = $page->last();
-            $after = \is_string($last) ? $last : null;
-
-            // Delete the page's rows that are the endpoints' and still expired
-            $keys = $page->filter(fn (string $key): bool => str_starts_with($key, $prefix))->values()->all();
-            if ($keys !== []) {
-                $deleted += $store->getConnection()->table($table)->whereIn('key', $keys)->where('expiration', '<=', $now)->delete();
-            }
-        } while ($page->count() === self::DELETE_CHUNK);
+        // Read the expired rows under the prefix a page at a time, in key order after the last key read.
+        // The LIKE only narrows what is read: every key is checked against the prefix before it is
+        // deleted, so matching every key instead deletes the same rows, more slowly
+        // @pest-mutate-ignore: ConcatRemoveLeft
+        $store->getConnection()->table($table)
+            ->select('key')
+            ->where('expiration', '<=', $now)
+            ->where('key', 'like', $prefix.'%')
+            ->chunkById(self::DELETE_CHUNK, function (Collection $rows) use ($store, $table, $prefix, $now, &$deleted): void {
+                // Delete the page's rows that are the endpoints' and still expired
+                $keys = $rows->pluck('key')->filter(fn (mixed $key): bool => \is_string($key) && str_starts_with($key, $prefix))->values()->all();
+                if ($keys !== []) {
+                    $deleted += $store->getConnection()->table($table)->whereIn('key', $keys)->where('expiration', '<=', $now)->delete();
+                }
+            }, 'key');
 
         $this->info(\sprintf('Deleted %d expired clinical API response(s) from the [%s] cache store.', $deleted, $name));
 
