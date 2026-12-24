@@ -128,7 +128,8 @@ A change that fires no event (a file edited on disk, an entry whose date passes 
 
 - `--api-version=v1` shows only that version's endpoints. The option is not `--version`, which Artisan takes for its own version.
 - `--json` prints a JSON array with one object per endpoint: `key`, `set`, `version`, `method`, `path`, `cache_ttl`, `throttle_per_minute`, `deprecated`, `deprecated_at` and `sunset` (ISO 8601, or `null`), `watches` and `description`. With no endpoints it prints `[]`.
-- With no endpoints registered (or none of the version given) the table form says so. Either way the command exits `0`.
+- With no endpoints registered (or none of the version given) the table form says so. Either way the command exits `0`; an empty `--api-version=` exits `1`.
+- The list reads the configuration in effect when it runs. With the routes cached, each route keeps the prefix and throttle it had when `route:cache` ran, so after changing either, run `route:cache` again for requests to match the list.
 
 ## Find a Doc provider endpoints
 

@@ -8,6 +8,7 @@ use DateTimeInterface;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Symfony\Component\Console\Output\OutputInterface;
 use UAMSWeb\Aether\ClinicalApis\ClinicalApiRegistry;
 use UAMSWeb\Aether\ClinicalApis\EndpointDefinition;
 
@@ -29,21 +30,31 @@ final class ListEndpointsCommand extends Command
      * Print the registered endpoints, or say there are none.
      *
      * @param  ClinicalApiRegistry  $registry  The registered endpoints.
-     * @return int `0`, with endpoints or without.
+     * @return int `0`, with endpoints or without; `1` when `--api-version` is given empty.
      */
     public function handle(ClinicalApiRegistry $registry): int
     {
-        // Keep the requested version's endpoints, in the order they were registered
+        // Refuse an empty version, which would otherwise read as a version with no endpoints
         $version = $this->option('api-version');
+        if ($version === '') {
+            $this->error('The --api-version option needs a version, such as v1.');
+
+            return self::FAILURE;
+        }
+
+        // Keep the requested version's endpoints, in the order they were registered
         $definitions = array_values(array_filter(
             $registry->all(),
             fn (EndpointDefinition $definition): bool => ! \is_string($version) || $definition->version === $version,
         ));
         $rows = array_map(fn (EndpointDefinition $definition): array => $this->row($registry, $definition), $definitions);
 
-        // Print JSON for scripts, an empty array included
+        // Print JSON for scripts, an empty array included, raw so the console formatter cannot rewrite a `<tag>` or `\<` in it
         if ($this->option('json') === true) {
-            $this->line(json_encode($rows, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+            $this->output->writeln(
+                json_encode($rows, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE),
+                OutputInterface::OUTPUT_RAW,
+            );
 
             return self::SUCCESS;
         }

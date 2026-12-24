@@ -138,9 +138,32 @@ it('says so and succeeds when no endpoint has the version given', function (): v
     expect(listEndpointsJson(['--api-version' => 'v9']))->toBe([]);
 });
 
+it('refuses an empty --api-version', function (): void {
+    listEndpoints(['--api-version' => ''])
+        ->expectsOutput('The --api-version option needs a version, such as v1.')
+        ->assertExitCode(1);
+});
+
+it('replaces invalid UTF-8 in a description rather than failing the JSON', function (): void {
+    listEndpointsRegistry(new EndpointDefinition(key: 'bad.text', version: 'v1', set: 'bad', path: 'x', action: EchoController::class, description: "caf\xE9"));
+
+    expect(listEndpointsJson()[0]['description'])->toBe('caf'.mb_chr(0xFFFD)); // The replacement character
+});
+
 it('writes the path without a prefix when none is configured', function (): void {
     config()->set('clinical_apis.route_prefix', '');
     listEndpointsRegistry(new EndpointDefinition(key: 'bare.root', version: 'v1', set: 'bare', path: '', action: EchoController::class));
 
     expect(listEndpointsJson()[0]['path'])->toBe('/v1/bare');
+
+    // A configured prefix keeps one slash on each side, however it was written
+    config()->set('clinical_apis.route_prefix', '/clinical/api/');
+    expect(listEndpointsJson()[0]['path'])->toBe('/clinical/api/v1/bare');
+});
+
+it('prints a description holding console markup and backslashes in the JSON unchanged', function (): void {
+    $description = 'Lists <info>active</info> providers, a\<b and c\>d </> "quoted"';
+    listEndpointsRegistry(new EndpointDefinition(key: 'odd.text', version: 'v1', set: 'odd', path: 'x', action: EchoController::class, description: $description));
+
+    expect(listEndpointsJson()[0]['description'])->toBe($description);
 });
