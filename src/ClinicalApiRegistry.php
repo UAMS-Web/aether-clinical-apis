@@ -33,6 +33,9 @@ final class ClinicalApiRegistry
     /**
      * Whether the definitions have been mounted, after which none may be added.
      */
+    // PCOV maps no executed line to a property default, so Pest reports this mutant uncovered,
+    // though every registration test fails with it: a registry starting closed refuses everything.
+    // @pest-mutate-ignore: FalseToTrue
     private bool $closed = false;
 
     /**

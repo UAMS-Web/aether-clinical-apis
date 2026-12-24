@@ -38,6 +38,11 @@ it('upper-cases the method and defaults it to GET', function (): void {
         ->and(endpointDefinition(['method' => 'post'])->method)->toBe('POST');
 });
 
+it('defaults the description to empty', function (): void {
+    expect(endpointDefinition()->description)->toBe('')
+        ->and(endpointDefinition(['description' => 'Items.'])->description)->toBe('Items.');
+});
+
 it('leaves the throttle and cache time to the configured defaults unless given', function (): void {
     expect(endpointDefinition()->throttlePerMinute)->toBeNull()
         ->and(endpointDefinition()->cacheTtl)->toBeNull()

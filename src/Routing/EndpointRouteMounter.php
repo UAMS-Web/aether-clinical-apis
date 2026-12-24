@@ -57,7 +57,7 @@ final class EndpointRouteMounter
 
         foreach ($this->registry->all() as $definition) {
             // Serve the endpoint behind the API group and its throttle
-            $route = $this->router->get(ltrim("{$prefix}/{$definition->uri()}", '/'), $definition->action)
+            $route = $this->router->get("{$prefix}/{$definition->uri()}", $definition->action)
                 ->name(self::NAME_PREFIX.$definition->key)
                 ->middleware(['api', \sprintf('throttle:%d,1', $this->registry->throttleFor($definition))]);
 
