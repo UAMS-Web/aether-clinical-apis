@@ -1,0 +1,86 @@
+<?php
+
+declare(strict_types=1);
+
+use UAMSWeb\Aether\ClinicalApis\EndpointDefinition;
+use UAMSWeb\Aether\ClinicalApis\Tests\Fixtures\EchoController;
+
+/**
+ * An endpoint definition validates its parts and builds its URI.
+ *
+ * @command  vendor/bin/pest tests/Unit/EndpointDefinitionTest.php
+ */
+
+/**
+ * A definition for the tests, with any argument overridden.
+ *
+ * @param  array<string, mixed>  $overrides  Constructor arguments by name.
+ * @return EndpointDefinition The definition.
+ */
+function endpointDefinition(array $overrides = []): EndpointDefinition
+{
+    /** @var array{key: string, version: string, set: string, path: string, action: class-string} $arguments */
+    $arguments = [...['key' => 'set.items', 'version' => 'v1', 'set' => 'my-set', 'path' => 'items', 'action' => EchoController::class], ...$overrides];
+
+    return new EndpointDefinition(...$arguments);
+}
+
+it('builds the URI from the version, set and path, trimming slashes from the path', function (): void {
+    expect(endpointDefinition(['path' => '/items/{id}/'])->uri())->toBe('v1/my-set/items/{id}');
+});
+
+it('serves an empty path at the set root', function (): void {
+    expect(endpointDefinition(['path' => '/'])->uri())->toBe('v1/my-set');
+});
+
+it('upper-cases the method and defaults it to GET', function (): void {
+    expect(endpointDefinition()->method)->toBe('GET')
+        ->and(endpointDefinition(['method' => 'post'])->method)->toBe('POST');
+});
+
+it('leaves the throttle and cache time to the configured defaults unless given', function (): void {
+    expect(endpointDefinition()->throttlePerMinute)->toBeNull()
+        ->and(endpointDefinition()->cacheTtl)->toBeNull()
+        ->and(endpointDefinition(['throttlePerMinute' => 1, 'cacheTtl' => 0]))
+        ->throttlePerMinute->toBe(1)
+        ->cacheTtl->toBe(0);
+});
+
+it('compares route parameters by position, not by name', function (): void {
+    // Expect the same signature for parameters named differently
+    expect(endpointDefinition(['path' => 'items/{id}'])->signature())
+        ->toBe(endpointDefinition(['path' => 'items/{item}'])->signature())
+        ->toBe('GET v1/my-set/items/{}');
+});
+
+it('names itself by key, method and URI', function (): void {
+    expect(endpointDefinition()->describe())->toBe('[set.items] GET v1/my-set/items');
+});
+
+it('refuses an empty key', function (): void {
+    endpointDefinition(['key' => ' ']);
+})->throws(InvalidArgumentException::class, 'needs a non-empty key');
+
+it('refuses a version or set that is not one URL segment', function (string $argument, string $value): void {
+    endpointDefinition([$argument => $value]);
+})->with([
+    'version with a slash' => ['version', 'v1/v2'],
+    'empty set' => ['set', ''],
+    'set with a space' => ['set', 'my set'],
+])->throws(InvalidArgumentException::class, 'which is not a single URL segment');
+
+it('accepts letters, digits, dots, dashes and underscores in a segment', function (): void {
+    expect(endpointDefinition(['version' => 'v1.2', 'set' => 'Set_2-b'])->uri())->toBe('v1.2/Set_2-b/items');
+});
+
+it('refuses an action that is not a class', function (): void {
+    endpointDefinition(['action' => 'App\\Missing\\Controller']);
+})->throws(InvalidArgumentException::class, 'names the action [App\\Missing\\Controller], which is not a class');
+
+it('refuses a throttle below one request a minute', function (): void {
+    endpointDefinition(['throttlePerMinute' => 0]);
+})->throws(InvalidArgumentException::class, 'has the throttle [0]');
+
+it('refuses a negative cache time', function (): void {
+    endpointDefinition(['cacheTtl' => -1]);
+})->throws(InvalidArgumentException::class, 'has the cache time [-1]');

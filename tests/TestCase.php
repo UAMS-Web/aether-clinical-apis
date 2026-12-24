@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace UAMSWeb\Aether\ClinicalApis\Tests;
 
 use Illuminate\Foundation\Application;
+use Illuminate\Routing\Router;
 use Statamic\Testing\AddonTestCase;
 use UAMSWeb\Aether\ClinicalApis\ServiceProvider;
+use UAMSWeb\Aether\ClinicalApis\Tests\Fixtures\HostFixtureServiceProvider;
 
 /**
  * Base class for the Integration suite: boots a minimal Statamic through
@@ -44,7 +46,27 @@ abstract class TestCase extends AddonTestCase
             $_SERVER['STATAMIC_ADDONS_CACHE'] = $manifest;
         }
 
-        return parent::getPackageProviders($app);
+        // Add the fixture provider that registers endpoints and a greedy route, as a host would
+        // before the add-on's, so the add-on must keep the registry the fixture already filled
+        return [HostFixtureServiceProvider::class, ...parent::getPackageProviders($app)];
+    }
+
+    /**
+     * The response body of the greedy route the host's route file adds, after the add-on boots.
+     */
+    public const string GREEDY_AFTER = 'greedy route registered after boot';
+
+    /**
+     * Add a greedy front-end route the way a host's `routes/web.php` does: once the
+     * providers have booted, after the add-on mounted its endpoints.
+     *
+     * @param  Router  $router  The application's router.
+     */
+    protected function defineWebRoutes($router): void
+    {
+        // Leave `cp` alone, so a Control Panel test still reaches Statamic
+        $router->get('{page}/{rest}', fn (): string => self::GREEDY_AFTER)
+            ->where(['page' => '(?!cp(?:/|$))[^/]+', 'rest' => '.*']);
     }
 
     /**

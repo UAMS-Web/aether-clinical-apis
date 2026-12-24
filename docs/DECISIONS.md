@@ -105,3 +105,13 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 **Rejected.** Waiting for UAMS legal before declaring a license.
 
 **Companion.** `UAMS-Web/aether-sso#25`, which set the same pattern.
+
+## 2026-12-23: Registered endpoints are mounted while the add-on boots and moved ahead of every earlier route (#5)
+
+**Decision.** Packages register `EndpointDefinition`s with the `ClinicalApiRegistry` (or the `ClinicalApi` facade) from their providers' `register()` methods. The add-on's provider mounts them in its own `boot()`, before calling Statamic's, and then closes the registry, so a later registration throws. The mounter adds a GET route per endpoint under the `api` group and a `throttle` limit, then rebuilds the router's route collection with the endpoints first. With the routes cached it mounts nothing. The registry is a container singleton by its `#[Singleton]` attribute, not a binding in `register()`.
+
+**Why.** Laravel answers with the first route that matches. The host's `routes/web.php` and Statamic's own front-end catch-all load in `booted` callbacks, after every provider's `boot()`, so mounting in `boot()` puts the endpoints ahead of them; moving them to the front of the collection also puts them ahead of a greedy route a provider added before the add-on booted. Every provider's `register()` has run by then, so no endpoint is missed. A binding in `register()` would drop a registry a provider registered before the add-on had already filled.
+
+**Rejected.** Mounting from `bootAddon()`, which Statamic runs from a `booted` callback, after the host's routes have loaded. Relying on load order alone without the reorder, which a provider registered before the add-on can defeat. Mounting from `$app->booted()` registered in `register()`, which runs after the providers boot but still depends on callback order and gains nothing over `boot()`.
+
+**Companion.** None.
