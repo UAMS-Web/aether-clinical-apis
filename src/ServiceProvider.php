@@ -38,10 +38,33 @@ class ServiceProvider extends AddonServiceProvider
     ];
 
     /**
+     * The configuration file, merged under the `clinical_apis` key.
+     *
+     * Statamic's own config handling looks for `config/aether-clinical-apis.php`, a
+     * file named after the add-on's handle, and finds none, so the provider merges
+     * and publishes this one itself under the key the endpoint sets read.
+     */
+    public const string CONFIG_FILE = __DIR__.'/../config/clinical_apis.php';
+
+    /**
+     * Merge the add-on's configuration, so a host that publishes no copy still
+     * reads every default and one that publishes a partial copy keeps the rest.
+     */
+    #[\Override]
+    public function register(): void
+    {
+        // Merge the package defaults under the host's own values
+        $this->mergeConfigFrom(self::CONFIG_FILE, 'clinical_apis');
+    }
+
+    /**
      * Boot the add-on once Statamic has booted.
      */
     public function bootAddon(): void
     {
-        // Register the add-on's behavior here
+        // Offer the configuration file to `vendor:publish`
+        $this->publishes([
+            self::CONFIG_FILE => config_path('clinical_apis.php'),
+        ], 'aether-clinical-apis-config');
     }
 }

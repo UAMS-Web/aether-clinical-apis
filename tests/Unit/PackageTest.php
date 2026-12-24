@@ -22,3 +22,12 @@ it('lists its service provider in composer.json so the host discovers it', funct
     // Expect the provider among the discovered providers
     expect($manifest['extra']['laravel']['providers'])->toContain(ServiceProvider::class);
 });
+
+it('requires the add-ons whose data the first endpoint set reads', function (string $package): void {
+    // Read and decode composer.json
+    /** @var array{require: array<string, string>} $manifest */
+    $manifest = json_decode((string) file_get_contents(__DIR__.'/../../composer.json'), true, flags: JSON_THROW_ON_ERROR);
+
+    // Expect the package as a runtime requirement, not a development one
+    expect($manifest['require'])->toHaveKey($package);
+})->with(['uams-web/aether-clinical', 'uams-web/aether-people']);
