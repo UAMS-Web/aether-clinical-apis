@@ -6,7 +6,9 @@ use Illuminate\Support\Collection;
 use Statamic\Entries\Collection as EntryCollection;
 use Statamic\Entries\Entry as EntryInstance;
 use Statamic\Facades\Collection as CollectionFacade;
+use Statamic\Facades\Entry;
 use Statamic\Facades\Site;
+use Statamic\Stache\Query\EntryQueryBuilder;
 use UAMSWeb\Aether\ClinicalApis\FindADoc\FindADocProviderRepository;
 
 covers(FindADocProviderRepository::class);
@@ -96,11 +98,33 @@ it('lists the localization when only it is exposable, under its own id, which th
     $this->getJson('/api/v1/find-a-doc/providers/'.mustBeString($localization->id(), 'the localization id'))->assertOk();
 });
 
-it('lists the origin, not the localization, when the localization comes first', function (): void {
-    $origin = fadApiPerson('p1', 'jane-doe', 'Jane', 'Doe', ['editors_only' => true]);
-    fadApiLocalize($origin, fields: ['editors_only' => false]);
-    $origin->set('editors_only', false);
-    $origin->saveQuietly();
+it('lists the origin, not the localization, when the localization comes first in the store', function (): void {
+    // Copy a person's fields from a draft, then save the localization before the origin it names exists
+    $draft = fadApiPerson('draft', 'jane-doe', 'Jane', 'Doe');
+    $fields = $draft->data();
+    $draft->deleteQuietly();
+    if (! $fields instanceof Collection) {
+        throw new RuntimeException('The draft holds no data.');
+    }
 
-    expect(fadApiIndexIds())->toBe(['p1']);
+    $localization = new EntryInstance;
+    $localization->collection('people');
+    $localization->locale('es');
+    $localization->origin('p1');
+    $localization->slug('jane-doe');
+    $localization->published(true);
+    $localization->data($fields->all());
+    $localization->saveQuietly();
+    fadApiPerson('p1', 'jane-doe', 'Jane', 'Doe');
+
+    // The order the index reads the people in, as the repository queries them
+    /** @var EntryQueryBuilder $query */
+    $query = Entry::query();
+    $query->where('collection', 'people');
+    /** @var Collection<int, EntryInstance> $people */
+    $people = $query->get();
+    $stored = $people->map(fn (EntryInstance $entry): mixed => $entry->id())->all();
+
+    expect($stored)->toBe([$localization->id(), 'p1'])
+        ->and(fadApiIndexIds())->toBe(['p1']);
 });
