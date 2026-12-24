@@ -15,11 +15,30 @@ it('is discovered by Statamic as an add-on', function (): void {
     expect(Addon::all()->map->package()->all())->toContain('uams-web/aether-clinical-apis');
 });
 
+it('registers its service provider in the host', function (): void {
+    // Expect the application to hold a registered instance of the provider
+    expect(app()->getProvider(ServiceProvider::class))->toBeInstanceOf(ServiceProvider::class);
+});
+
+it('merges its config defaults under the clinical_apis key', function (): void {
+    // Expect the URL prefix, the request limit and the cache time the ticket names
+    expect(config('clinical_apis'))->toBe([
+        'route_prefix' => 'api',
+        'rate_limit_per_minute' => 60,
+        'cache_ttl' => 300,
+    ]);
+});
+
+it('merges the config from the file it publishes', function (): void {
+    // Expect the merged values to be the package file's own
+    expect(config('clinical_apis'))->toBe(require ServiceProvider::CONFIG_FILE);
+});
+
 it('publishes its config file under the tag the README names', function (): void {
     // Read the paths published under the config tag
     $paths = ServiceProvider::pathsToPublish(null, 'aether-clinical-apis-config');
 
-    // Expect the package config to publish to the app's config directory
-    expect(array_map(realpath(...), array_keys($paths)))->toBe([realpath(__DIR__.'/../../config/aether-clinical-apis.php')])
-        ->and(array_values($paths))->toBe([config_path('aether-clinical-apis.php')]);
+    // Expect the package config to publish to the app's config/clinical_apis.php
+    expect(array_map(realpath(...), array_keys($paths)))->toBe([realpath(__DIR__.'/../../config/clinical_apis.php')])
+        ->and(array_values($paths))->toBe([config_path('clinical_apis.php')]);
 });

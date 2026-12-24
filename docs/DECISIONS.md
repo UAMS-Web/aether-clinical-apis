@@ -75,3 +75,13 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 **Rejected.** Keeping the template-only README tests: they assert the template's set-up instructions, which an add-on's README does not carry.
 
 **Companion.** `UAMS-Web/aether-clinical-apis#1`.
+
+## 2026-12-23: The provider endpoint set keeps the `find_a_doc_api` configuration keys (#4)
+
+**Decision.** The add-on's own configuration is `config/clinical_apis.php`, merged under `clinical_apis` and published under the tag `aether-clinical-apis-config`. It holds only the defaults every endpoint set starts from: `route_prefix` (`api`), `rate_limit_per_minute` (60) and `cache_ttl` (300 seconds). The provider endpoint set keeps reading the existing `find_a_doc_api` keys that `uams-web/aether-clinical` defines (`version`, `index_cache_ttl`, `rate_limit_per_minute`) and the environment variables behind them (`FIND_A_DOC_API_INDEX_CACHE_TTL`, `FIND_A_DOC_API_RATE_LIMIT`), unchanged in name and meaning.
+
+**Why.** Sites already set those keys and variables for the provider API the UAMS Health app reads. Keeping them means a site that moves the endpoints to this add-on changes no configuration, and the provider set's contract stays where it is until the payload question in #12 is decided.
+
+**Rejected.** Moving the provider settings under `clinical_apis` (for example `clinical_apis.sets.providers.*`): every site would have to rename its keys and variables in step with the move, for no change in behavior. Naming the config file after the add-on's handle (`aether-clinical-apis`), which Statamic would merge on its own: the ticket names `clinical_apis` as the key the endpoint sets read, so the provider merges and publishes the file itself.
+
+**Companion.** None.

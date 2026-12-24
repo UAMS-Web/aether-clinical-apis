@@ -74,7 +74,7 @@ it('carries none of the three checks as a job of its own in ci.yml', function ()
         ->and($workflow)->not->toContain('check-mutation-instrument.php');
 });
 
-it('keeps the mutate job off in the ci.yml call while src/ holds no code a mutator changes', function (): void {
+it('keeps the mutate job off in the ci.yml call, since mutation runs from a dispatched scratch branch', function (): void {
     // Read the workflow, so a change to the call there fails here
     $workflow = (string) file_get_contents(dirname(__DIR__, 2).'/.github/workflows/ci.yml');
 

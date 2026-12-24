@@ -15,7 +15,7 @@ The add-on is in development and has no release yet: it registers its service pr
 composer require uams-web/aether-clinical-apis
 ```
 
-Laravel discovers the service provider through `extra.laravel.providers`. To change the add-on's settings, publish its configuration file to the host's `config/` directory:
+Laravel discovers the service provider through `extra.laravel.providers`. To change the add-on's settings, publish its configuration file to the host as `config/clinical_apis.php`:
 
 ```bash
 php artisan vendor:publish --tag=aether-clinical-apis-config
