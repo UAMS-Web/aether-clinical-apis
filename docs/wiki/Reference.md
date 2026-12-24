@@ -113,6 +113,23 @@ A change that fires no event (a file edited on disk, an entry whose date passes 
 
 **Deprecation.** A deprecated endpoint keeps answering, with a `Deprecation` header: `@<Unix time>` when `deprecated` is a moment (RFC 9745), `true` when it is only `true`. A `sunset` adds a `Sunset` header with that time as an HTTP date (RFC 8594). Error responses the handler returns carry the headers too; an error it throws does not.
 
+## Listing the registered endpoints
+
+`php artisan clinical-apis:list` prints every registered endpoint, whichever package registered it, in the order they were registered:
+
+| Column | Holds |
+| --- | --- |
+| Key | The endpoint's key. |
+| Set, Version, Method | Its segments and HTTP method. |
+| Path | The URL path below the host, with the configured prefix, such as `/api/v1/find-a-doc/providers`. |
+| Cache (s) | The cache time in effect: the definition's own, or `cache_ttl`. |
+| Throttle (/min) | The requests a client may make each minute: the definition's own, or `rate_limit_per_minute`. |
+| Deprecation | `current`, or `deprecated` with its moment and sunset when they are set. |
+
+- `--api-version=v1` shows only that version's endpoints. The option is not `--version`, which Artisan takes for its own version.
+- `--json` prints a JSON array with one object per endpoint: `key`, `set`, `version`, `method`, `path`, `cache_ttl`, `throttle_per_minute`, `deprecated`, `deprecated_at` and `sunset` (ISO 8601, or `null`), `watches` and `description`. With no endpoints it prints `[]`.
+- With no endpoints registered (or none of the version given) the table form says so. Either way the command exits `0`.
+
 ## Find a Doc provider endpoints
 
 The add-on ships one endpoint set, the provider endpoints the UAMS Health app reads:
