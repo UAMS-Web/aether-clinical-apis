@@ -368,9 +368,8 @@ it('crops the portrait on its focal point to both WordPress sizes, as absolute U
     $root = fadApiStacheDirectory().'/portraits-disk';
     config()->set('filesystems.disks.wp-portraits', ['driver' => 'local', 'root' => $root, 'url' => '/portraits']);
     app('files')->ensureDirectoryExists($root);
-    $image = imagecreatetruecolor(40, 40);
-    imagejpeg($image, $root.'/mccoy.jpg');
-    imagedestroy($image);
+    // A 1 by 1 JPEG; building a Glide URL never decodes it, so no image extension is needed
+    copy(dirname(__DIR__, 2).'/Fixtures/FindADoc/portrait.jpg', $root.'/mccoy.jpg');
     $container = new AssetContainerInstance;
     $container->handle('portraits');
     $container->disk('wp-portraits');
