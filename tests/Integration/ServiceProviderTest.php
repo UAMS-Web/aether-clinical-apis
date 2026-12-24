@@ -34,6 +34,30 @@ it('merges the config from the file it publishes', function (): void {
     expect(config('clinical_apis'))->toBe(require ServiceProvider::CONFIG_FILE);
 });
 
+it('merges the Find a Doc defaults under the find_a_doc_api key, as `uams-web/aether-clinical` named them', function (): void {
+    // Expect the keys and defaults that add-on ships, from this add-on's own file
+    expect(config('find_a_doc_api'))->toBe([
+        'version' => 'v1',
+        'index_cache_ttl' => 300,
+        'rate_limit_per_minute' => 60,
+    ])
+        ->and(require ServiceProvider::FIND_A_DOC_CONFIG_FILE)->toBe(require dirname(__DIR__, 2).'/vendor/uams-web/aether-clinical/config/find_a_doc_api.php');
+});
+
+it('reads the Find a Doc cache time and rate limit from the same environment variables', function (): void {
+    // Set both variables, read the file, and clear them again
+    $_SERVER['FIND_A_DOC_API_INDEX_CACHE_TTL'] = '45';
+    $_SERVER['FIND_A_DOC_API_RATE_LIMIT'] = '9';
+
+    try {
+        $config = require ServiceProvider::FIND_A_DOC_CONFIG_FILE;
+    } finally {
+        unset($_SERVER['FIND_A_DOC_API_INDEX_CACHE_TTL'], $_SERVER['FIND_A_DOC_API_RATE_LIMIT']);
+    }
+
+    expect($config)->toBe(['version' => 'v1', 'index_cache_ttl' => 45, 'rate_limit_per_minute' => 9]);
+});
+
 it('publishes its config file under the tag the README names', function (): void {
     // Read the paths published under the config tag
     $paths = ServiceProvider::pathsToPublish(null, 'aether-clinical-apis-config');

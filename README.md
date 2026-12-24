@@ -2,7 +2,7 @@
 
 A Statamic add-on that serves a versioned, read-only registry of clinical API endpoints. The first endpoint set is the provider data the UAMS Health app reads. It is part of the Aether family of UAMS Statamic add-ons, under the `UAMSWeb\Aether\ClinicalApis` namespace.
 
-The add-on is in development and has no release yet: it registers its service provider and configuration and serves no endpoint so far.
+The add-on is in development and has no release yet: its first endpoint set is the Find a Doc provider endpoints, which it serves once `uams-web/aether-clinical` stops serving them itself.
 
 ## Requirements
 
