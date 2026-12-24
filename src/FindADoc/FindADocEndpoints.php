@@ -17,7 +17,9 @@ use UAMSWeb\Aether\ClinicalApis\EndpointDefinition;
  * is the version segment and the envelope's version, `index_cache_ttl` the
  * index's cache time (the provider show is not cached, as before), and
  * `rate_limit_per_minute` the throttle of both. A value of the wrong type falls
- * back to the default the old controllers used.
+ * back to the default the old controllers used, and so does a version that is
+ * not one URL segment and a rate limit below one, which an endpoint definition
+ * refuses.
  *
  * While `uams-web/aether-clinical` still serves the same routes, the add-on
  * registers nothing for this set; see `servedByAetherClinical()`.
@@ -47,15 +49,16 @@ final class FindADocEndpoints
      */
     public static function definitions(Repository $config): array
     {
-        // Fall back to the old controllers' defaults for a value of the wrong type
+        // Fall back to the old controllers' defaults for a value of the wrong type, and to the
+        // same default for one a definition refuses, which would otherwise stop the host booting
         $version = $config->get('find_a_doc_api.version');
-        $version = \is_string($version) ? $version : 'v1';
+        $version = \is_string($version) && preg_match('/^[A-Za-z0-9._-]+$/', $version) === 1 ? $version : 'v1';
 
         $ttl = $config->get('find_a_doc_api.index_cache_ttl');
         $ttl = \is_int($ttl) ? max(0, $ttl) : 300;
 
         $rateLimit = $config->get('find_a_doc_api.rate_limit_per_minute');
-        $rateLimit = \is_int($rateLimit) ? $rateLimit : 60;
+        $rateLimit = \is_int($rateLimit) && $rateLimit >= 1 ? $rateLimit : 60;
 
         return [
             new EndpointDefinition(

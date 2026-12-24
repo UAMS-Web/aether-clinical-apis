@@ -40,7 +40,9 @@ it('registers no Find a Doc endpoint', function (): void {
         ->each->not->toStartWith('find-a-doc.');
 });
 
-it("leaves each path to one route, the add-on's of `uams-web/aether-clinical`", function (string $path, string $controller): void {
+// A second route of one method and URI replaces the first, so this shows only which add-on answers each
+// path; that the add-on registered nothing to be replaced is the test above
+it("leaves each path answered by `uams-web/aether-clinical`'s controller", function (string $path, string $controller): void {
     $routes = collect(app(Router::class)->getRoutes()->getRoutes())
         ->filter(fn ($route): bool => $route->uri() === $path);
 

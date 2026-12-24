@@ -35,7 +35,7 @@ covers(
  * eligible, searchable providers are exposed and that the payload is an allow-list, so no
  * `people` private field leaks.
  *
- * @command vendor/bin/pest tests/Integration/Api/FindADocApiTest.php
+ * @command vendor/bin/pest tests/Integration/FindADoc/FindADocApiTest.php
  */
 beforeEach(function (): void {
     Cache::flush();
@@ -332,6 +332,27 @@ it('leaves out a published person whose date has not come, in a collection that 
         ->and(app(FindADocProviderRepository::class)->eligibleProviders()->map(fn (EntryInstance $e) => $e->id())->all())->toBe(['prov-current']);
 });
 
+it('404s show for a published person whose date has not come or has passed, in a collection that keeps those entries private', function (string $behavior, string $id, string $status): void {
+    $people = CollectionFacade::make('people');
+    $people->title('People');
+    $people->dated(true);
+    $people->futureDateBehavior('private');
+    $people->pastDateBehavior('private');
+    $people->save();
+
+    $person = fadApiPerson($id, $id, 'Dated', 'Person');
+    $person->date($behavior === 'future' ? Carbon::tomorrow() : Carbon::yesterday());
+    $person->saveQuietly();
+
+    expect($person->published())->toBeTrue()
+        ->and($person->status())->toBe($status)
+        ->and(app(FindADocProviderRepository::class)->findEligible($id))->toBeNull();
+    $this->getJson('/api/v1/find-a-doc/providers/'.$id)->assertNotFound();
+})->with([
+    'scheduled' => ['future', 'prov-scheduled', 'scheduled'],
+    'expired' => ['past', 'prov-expired', 'expired'],
+]);
+
 it('lists each eligible person once', function (): void {
     fadApiCast();
     fadApiPerson('prov-kirk', 'james-kirk', 'James', 'Kirk');
@@ -493,6 +514,11 @@ it('reads the version, cache time and rate limit from the configuration', functi
     'a negative cache time' => [['index_cache_ttl' => -5], 'v1', 0, 60],
     'nothing configured' => [[], 'v1', 300, 60],
     'values of the wrong type' => [['version' => ['v9'], 'index_cache_ttl' => 'soon', 'rate_limit_per_minute' => '5'], 'v1', 300, 60],
+    'a rate limit of zero, as an empty environment variable gives' => [['rate_limit_per_minute' => 0], 'v1', 300, 60],
+    'a negative rate limit' => [['rate_limit_per_minute' => -3], 'v1', 300, 60],
+    'a rate limit of one' => [['rate_limit_per_minute' => 1], 'v1', 300, 1],
+    'an empty version' => [['version' => ''], 'v1', 300, 60],
+    'a version that is not one URL segment' => [['version' => 'v 1/x'], 'v1', 300, 60],
 ]);
 
 it('registers the two GET routes in the api group, throttled, ahead of the catch-all', function (): void {

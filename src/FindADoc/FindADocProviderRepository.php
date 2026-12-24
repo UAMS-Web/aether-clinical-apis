@@ -89,11 +89,14 @@ final class FindADocProviderRepository
     }
 
     /**
-     * Whether the person is published, not "Editors Only", provider-eligible, and searchable.
+     * Whether the person is published and live, not "Editors Only", provider-eligible, and searchable.
+     *
+     * Live means the status the index queries, so a published entry whose date
+     * keeps it private (scheduled or expired) is left out of the show as well.
      */
     private function isExposable(Entry $person): bool
     {
-        return $person->published()
+        return $person->status() === 'published'
             && $person->value('editors_only') !== true
             && $this->layer->computeClinicalProviderProfileEligibleQuery($person)
             && $this->people->computeSearchable($person);

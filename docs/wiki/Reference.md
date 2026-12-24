@@ -121,4 +121,4 @@ The set reads `config('find_a_doc_api.<key>')` once when the add-on boots. A hos
 | `index_cache_ttl` | seconds, `0` for none | `300` | `FIND_A_DOC_API_INDEX_CACHE_TTL` | How long the index is cached. The show is not cached. |
 | `rate_limit_per_minute` | a whole number | `60` | `FIND_A_DOC_API_RATE_LIMIT` | Requests a client may make to either endpoint each minute. |
 
-A value of the wrong type falls back to its default.
+A value of the wrong type falls back to its default, and so does a version that is not one URL segment and a rate limit below 1.
