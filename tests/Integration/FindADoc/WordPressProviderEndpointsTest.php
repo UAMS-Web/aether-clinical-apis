@@ -368,8 +368,12 @@ it('crops the portrait on its focal point to both WordPress sizes, as absolute U
     $root = fadApiStacheDirectory().'/portraits-disk';
     config()->set('filesystems.disks.wp-portraits', ['driver' => 'local', 'root' => $root, 'url' => '/portraits']);
     app('files')->ensureDirectoryExists($root);
-    // A 1 by 1 JPEG; building a Glide URL never decodes it, so no image extension is needed
+    // A 1 by 1 JPEG with its metadata, focal point included, already written: Statamic then reads
+    // the metadata instead of decoding the image, and the asset is never saved, since saving clears
+    // its Glide cache through an image driver; CI runners without GD can run this test
     copy(dirname(__DIR__, 2).'/Fixtures/FindADoc/portrait.jpg', $root.'/mccoy.jpg');
+    app('files')->ensureDirectoryExists($root.'/.meta');
+    file_put_contents($root.'/.meta/mccoy.jpg.yaml', "data:\n  focus: 30-60-1\nsize: 160\nlast_modified: 1735000000\nwidth: 1\nheight: 1\nmime_type: image/jpeg\nduration: null\n");
     $container = new AssetContainerInstance;
     $container->handle('portraits');
     $container->disk('wp-portraits');
@@ -380,8 +384,6 @@ it('crops the portrait on its focal point to both WordPress sizes, as absolute U
         throw new RuntimeException('The portrait is missing.');
     }
 
-    $asset->set('focus', '30-60-1');
-    $asset->save();
 
     $mccoy = wpMccoy();
     $mccoy->set('portrait', 'mccoy.jpg');
