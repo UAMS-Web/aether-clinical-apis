@@ -17,6 +17,13 @@
     "overrides": [
         // A repository name, cited as the source of the decision the comment describes.
         { "filename": "rector.php", "words": ["uamswp"] },
+        // The WordPress plugin the Find a Doc payload mirrors, named in the configuration's header.
+        { "filename": "config/find_a_doc_api.php", "words": ["uamswp"] },
+        // `Computeds`, a namespace segment of uams-web/aether-clinical and uams-web/aether-people the Find a Doc code imports.
+        { "filename": "{src/FindADoc/**,tests/Integration/FindADoc/**}", "words": ["computeds"] },
+        // The Find a Doc tests' fixture people, and one phonetic spelling in IPA the host test stores.
+        { "filename": "{tests/Integration/FindADoc/**,tests/Feature/FindADoc/**}", "words": ["chekov", "hikaru", "nyota", "pavel", "uhura"] },
+        { "filename": "tests/Feature/FindADoc/ProviderApiTest.php", "words": ["kʌks"] },
         // Composer package names, cited where the ext-gd entry says which packages require the extension.
         { "filename": "docs/DECISIONS.md", "words": ["phpoffice", "phpspreadsheet"] }
     ],

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace UAMSWeb\Aether\ClinicalApis;
 
 use Statamic\Providers\AddonServiceProvider;
+use UAMSWeb\Aether\ClinicalApis\FindADoc\FindADocEndpoints;
 use UAMSWeb\Aether\ClinicalApis\Routing\EndpointRouteMounter;
 
 /**
@@ -48,6 +49,11 @@ class ServiceProvider extends AddonServiceProvider
     public const string CONFIG_FILE = __DIR__.'/../config/clinical_apis.php';
 
     /**
+     * The Find a Doc endpoint set's configuration file, merged under `find_a_doc_api`.
+     */
+    public const string FIND_A_DOC_CONFIG_FILE = __DIR__.'/../config/find_a_doc_api.php';
+
+    /**
      * Merge the add-on's configuration, so a host that publishes no copy still
      * reads every default and one that publishes a partial copy keeps the rest.
      */
@@ -56,6 +62,7 @@ class ServiceProvider extends AddonServiceProvider
     {
         // Merge the package defaults under the host's own values
         $this->mergeConfigFrom(self::CONFIG_FILE, 'clinical_apis');
+        $this->mergeConfigFrom(self::FIND_A_DOC_CONFIG_FILE, 'find_a_doc_api');
     }
 
     /**
@@ -78,12 +85,35 @@ class ServiceProvider extends AddonServiceProvider
     #[\Override]
     public function boot(): void
     {
-        // Mount the endpoints, unless the route cache already holds them, and close the registry
+        // Register the add-on's own endpoint sets, then mount every endpoint, unless the route cache already holds them, and close the registry
+        $this->registerFindADocEndpoints();
         $this->app->make(EndpointRouteMounter::class)->mount();
         $this->app->make(ClinicalApiRegistry::class)->close();
 
         // Boot the add-on's Statamic parts
         parent::boot();
+    }
+
+    /**
+     * Register the Find a Doc provider endpoints, unless `uams-web/aether-clinical`
+     * still serves the same routes itself.
+     *
+     * They are registered here rather than from `register()`, because whether
+     * that add-on's provider is loaded is known only once every provider has
+     * registered. Its own routes are then left as the only ones at those paths.
+     */
+    private function registerFindADocEndpoints(): void
+    {
+        // Leave the set to `uams-web/aether-clinical` while it still serves it
+        if (FindADocEndpoints::servedByAetherClinical($this->app->getLoadedProviders(), class_exists(FindADocEndpoints::AETHER_CLINICAL_CONTROLLER))) {
+            return;
+        }
+
+        // Register the index and show endpoints
+        $registry = $this->app->make(ClinicalApiRegistry::class);
+        foreach (FindADocEndpoints::definitions($this->app->make('config')) as $definition) {
+            $registry->register($definition);
+        }
     }
 
     /**

@@ -7,8 +7,10 @@ namespace UAMSWeb\Aether\ClinicalApis\Tests;
 use Illuminate\Foundation\Application;
 use Illuminate\Routing\Router;
 use Statamic\Testing\AddonTestCase;
+use UAMSWeb\Aether\Campus\ServiceProvider as CampusServiceProvider;
 use UAMSWeb\Aether\ClinicalApis\ServiceProvider;
 use UAMSWeb\Aether\ClinicalApis\Tests\Fixtures\HostFixtureServiceProvider;
+use UAMSWeb\Aether\People\ServiceProvider as PeopleServiceProvider;
 
 /**
  * Base class for the Integration suite: boots a minimal Statamic through
@@ -47,9 +49,17 @@ abstract class TestCase extends AddonTestCase
         }
 
         // Add the fixture provider that registers endpoints and a greedy route, as a host would
-        // before the add-on's, so the add-on must keep the registry the fixture already filled
-        return [HostFixtureServiceProvider::class, ...parent::getPackageProviders($app)];
+        // before the add-on's, so the add-on must keep the registry the fixture already filled; then
+        // the campus and people add-ons, whose services the Find a Doc endpoints read in a host
+        return [HostFixtureServiceProvider::class, ...parent::getPackageProviders($app), CampusServiceProvider::class, PeopleServiceProvider::class, ...self::$extraProviders];
     }
+
+    /**
+     * Providers a test file adds after the add-on's, set from its `beforeAll()` and cleared in its `afterAll()`.
+     *
+     * @var list<class-string>
+     */
+    public static array $extraProviders = [];
 
     /**
      * The response body of the greedy route the host's route file adds, after the add-on boots.
