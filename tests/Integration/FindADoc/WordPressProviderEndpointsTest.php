@@ -384,7 +384,6 @@ it('crops the portrait on its focal point to both WordPress sizes, as absolute U
         throw new RuntimeException('The portrait is missing.');
     }
 
-
     $mccoy = wpMccoy();
     $mccoy->set('portrait', 'mccoy.jpg');
     $mccoy->saveQuietly();
