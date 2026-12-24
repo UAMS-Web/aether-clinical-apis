@@ -149,3 +149,13 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 
 **Companion.** None.
 
+## 2026-12-24: `clinical-apis:list` filters by version with `--api-version` (#9)
+
+**Decision.** The command that lists the registered endpoints takes `--api-version=<version>` to show one version, with `--json` for scripts. Its JSON carries the same columns as the table plus `watches` and `description`, with the cache time and throttle resolved against the configured defaults.
+
+**Why.** #9 named the filter `--version`, but Artisan's application defines a global `--version` (`-V`) option, and a command that defines its own fails when it runs with `An option named "version" already exists.` The resolved values are what a request gets (with the routes cached, the prefix and throttle are as of the last `route:cache`, which the wiki says), which is what a reader of the list needs to know.
+
+**Rejected.** `--version`, which collides with Artisan's own option. A positional version argument, which reads as an endpoint key next to `clinical-apis:cache-clear <key>`.
+
+**Companion.** None.
+
