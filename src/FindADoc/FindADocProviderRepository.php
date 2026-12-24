@@ -59,12 +59,42 @@ final class FindADocProviderRepository
         /** @var Collection<int, Entry> $people */
         $people = $query->get();
 
+        // A provider localized to several sites is one contract record, but each localization is an entry
+        // with an id of its own, so group them by the entry they localize and keep one of each group
         return $people
             ->filter(fn (Entry $person): bool => $this->isExposable($person))
-            // A provider localized to several sites is one contract record; its
-            // localizations share an id, so keep one to avoid duplicate entries.
-            ->unique(fn (Entry $person) => $person->id())
+            ->groupBy(fn (Entry $person): string => self::rootId($person))
+            ->map(fn (Collection $localizations, string $rootId): Entry => self::representative($localizations, $rootId))
             ->values();
+    }
+
+    /**
+     * The id of the entry a person's entry localizes, or its own id when it localizes none.
+     *
+     * @param  Entry  $person  A `people` entry.
+     * @return string The origin's id.
+     */
+    private static function rootId(Entry $person): string
+    {
+        // An entry's root is itself or another entry, and every saved entry has an id
+        /** @var Entry $root */
+        $root = $person->root();
+
+        /** @var string */
+        return $root->id();
+    }
+
+    /**
+     * The entry the index answers for one provider: the origin when it is exposable, so the `id`
+     * listed is the origin's, or else the first exposable localization.
+     *
+     * @param  Collection<int, Entry>  $localizations  The provider's exposable entries, the origin's among them if it is exposable.
+     * @param  string  $rootId  The origin's id.
+     * @return Entry The entry to answer.
+     */
+    private static function representative(Collection $localizations, string $rootId): Entry
+    {
+        return $localizations->first(fn (Entry $person): bool => $person->id() === $rootId) ?? $localizations->firstOrFail();
     }
 
     /**
