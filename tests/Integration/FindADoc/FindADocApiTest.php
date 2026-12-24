@@ -17,8 +17,10 @@ use UAMSWeb\Aether\ClinicalApis\FindADoc\ProviderIndexEndpoint;
 use UAMSWeb\Aether\ClinicalApis\FindADoc\ProviderPayloadTransformer;
 use UAMSWeb\Aether\ClinicalApis\FindADoc\ProviderShowEndpoint;
 use UAMSWeb\Aether\ClinicalApis\Http\EndpointCacheKey;
+use UAMSWeb\Aether\ClinicalApis\ServiceProvider;
 
 covers(
+    ServiceProvider::class,
     FindADocEndpoints::class,
     FindADocProviderRepository::class,
     ProviderPayloadTransformer::class,
@@ -352,6 +354,14 @@ it('404s show for a published person whose date has not come or has passed, in a
     'scheduled' => ['future', 'prov-scheduled', 'scheduled'],
     'expired' => ['past', 'prov-expired', 'expired'],
 ]);
+
+it('answers an empty index and a 404 show when the host has no people collection', function (): void {
+    CollectionFacade::find('people')?->delete();
+
+    expect(CollectionFacade::find('people'))->toBeNull()
+        ->and($this->getJson('/api/v1/find-a-doc/providers')->assertOk()->json())->toBe(['version' => 'v1', 'data' => []]);
+    $this->getJson('/api/v1/find-a-doc/providers/prov-mccoy')->assertNotFound();
+});
 
 it('lists each eligible person once', function (): void {
     fadApiCast();

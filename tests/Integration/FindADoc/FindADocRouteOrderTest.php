@@ -6,10 +6,11 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
 use UAMSWeb\Aether\ClinicalApis\FindADoc\FindADocEndpoints;
+use UAMSWeb\Aether\ClinicalApis\ServiceProvider;
 use UAMSWeb\Aether\ClinicalApis\Tests\Fixtures\HostFixtureServiceProvider;
 use UAMSWeb\Aether\ClinicalApis\Tests\TestCase;
 
-covers(FindADocEndpoints::class);
+covers(FindADocEndpoints::class, ServiceProvider::class);
 
 /**
  * The Find a Doc provider routes match ahead of a host's greedy front-end routes.

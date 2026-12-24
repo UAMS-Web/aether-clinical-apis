@@ -52,8 +52,9 @@ final class FindADocProviderRepository
     {
         /** @var EntryQueryBuilder $query */
         $query = EntryFacade::query();
+        // Leave the status to `isExposable()`, which the show applies too: Statamic's status query
+        // fails when the collection does not exist, so a host without one would answer 500
         $query->where('collection', self::peopleCollection());
-        $query->whereStatus('published');
 
         /** @var Collection<int, Entry> $people */
         $people = $query->get();
