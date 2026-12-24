@@ -254,13 +254,7 @@ final class PruneEndpointCacheCommand extends Command
      */
     private static function expiryOf(string $path): ?int
     {
-        $handle = @fopen($path, 'rb');
-        if ($handle === false) {
-            return null;
-        }
-
-        $head = fread($handle, 10);
-        fclose($handle);
+        $head = @file_get_contents($path, false, null, 0, 10);
 
         return \is_string($head) && \strlen($head) === 10 && ctype_digit($head) ? (int) $head : null;
     }
