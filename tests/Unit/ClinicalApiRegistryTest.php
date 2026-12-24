@@ -127,3 +127,22 @@ it('finds a definition by its key, and nothing for an unknown key', function ():
     expect($registry->find('set.items'))->toBe($definition)
         ->and($registry->find('set.other'))->toBeNull();
 });
+
+it('refuses, once configured, an endpoint whose own route is the path another is served at below the prefix', function (): void {
+    $registry = clinicalApiRegistry(['route_prefix' => 'api']);
+    $registry->register(new EndpointDefinition(key: 'a', version: 'v1', set: 'set', path: 'items/{id}', action: EchoController::class));
+    $registry->register(new EndpointDefinition(key: 'b', version: 'v9', set: 'other', path: 'x', action: EchoController::class, route: 'api/v1/set/items/{item}'));
+
+    expect(fn () => $registry->refuseDuplicateServedPaths())
+        ->toThrow(EndpointRegistrationException::class, 'The clinical API endpoint [b] GET /api/v1/set/items/{item} has the same method and path as [a] GET v1/set/items/{id}.');
+});
+
+it('accepts endpoints served at different paths below the prefix, routed or not', function (): void {
+    $registry = clinicalApiRegistry(['route_prefix' => 'api']);
+    $registry->register(new EndpointDefinition(key: 'a', version: 'v1', set: 'set', path: 'items/{id}', action: EchoController::class));
+    $registry->register(new EndpointDefinition(key: 'c', version: 'v9', set: 'other', path: 'x', action: EchoController::class, route: 'v1/set/items/{item}'));
+
+    $registry->refuseDuplicateServedPaths();
+
+    expect($registry->all())->toHaveCount(2);
+});

@@ -16,6 +16,7 @@
 
 - [Reference](Reference.md)
 - [Provider endpoints](Provider-endpoints.md)
+- [WordPress provider endpoints](WordPress-provider-endpoints.md) (temporary)
 - [README](https://github.com/UAMS-Web/aether-clinical-apis#readme)
 
 **Project**

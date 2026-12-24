@@ -5,6 +5,7 @@ The add-on's settings live in `config/clinical_apis.php`, read as `config('clini
 | `route_prefix` | a URL segment, no slashes | `api` | `CLINICAL_APIS_ROUTE_PREFIX` | The segment every endpoint is served under. |
 | `rate_limit_per_minute` | a whole number | `60` | `CLINICAL_APIS_RATE_LIMIT` | Requests a client may make each minute, for an endpoint set with no limit of its own. |
 | `cache_ttl` | seconds, `0` for none | `300` | `CLINICAL_APIS_CACHE_TTL` | How long a response is cached, for an endpoint set with no time of its own. |
+| `cache_store` | a store in `config/cache.php` | the application's default store | `CLINICAL_APIS_CACHE_STORE` | The cache store the responses are kept in. See [pruning](#pruning-cleared-responses). |
 
 The Find a Doc provider endpoints keep their own settings; see [Provider endpoints](Provider-endpoints.md#settings).
 
@@ -38,13 +39,15 @@ A worked example, with versioning rules, is the guide [Register an endpoint](Reg
 | `sunset` | a `DateTimeInterface`, on a deprecated endpoint only | none | When the endpoint stops answering. |
 | `allowedKeys` | a nested list of key names | none | The keys the payload may hold, for the contract tests below; not enforced when a request is answered. |
 | `watches` | a list of collection handles | none | The collections the endpoint reads. Saving, deleting or reaching the scheduled date of an entry in one of them clears the endpoint's cached responses. |
+| `envelope` | `true` or `false` | `true` | Whether the data is answered as `{"version": ..., "data": ...}`; `false` answers it as it is. |
+| `route` | a whole path, with `{parameters}` | none | Serves the endpoint at this path instead of `{route_prefix}/{version}/{set}/{path}`, for a path another system fixed, such as `wp-json/wp/v2/provider`. |
 
-The endpoint is served at `{route_prefix}/{version}/{set}/{path}`, behind the `api` middleware group and a `throttle` limit, ahead of the host's own routes, so a greedy front-end route such as `{entry}/{section}` cannot answer its URL.
+The endpoint is served at `{route_prefix}/{version}/{set}/{path}`, or at its `route`, behind the `api` middleware group and a `throttle` limit, ahead of the host's own routes, so a greedy front-end route such as `{entry}/{section}` cannot answer its URL.
 
 The registry refuses, with an `EndpointRegistrationException` naming every endpoint involved:
 
 - a second endpoint with a key already registered;
-- a second endpoint with the same method and path, even with its route parameters named differently;
+- a second endpoint with the same method and path, even with its route parameters named differently, or with a `route` equal to another's path below the prefix (refused when the endpoints are mounted);
 - an endpoint whose method is not `GET`;
 - an endpoint registered after the add-on has booted, which would never be served.
 
@@ -98,11 +101,11 @@ A handler that cannot answer returns an error from `UAMSWeb\Aether\ClinicalApis\
 
 A handler may also throw, as with `abort(404, 'Provider not found.')`. Every endpoint request is answered as JSON whatever its `Accept` header, so a thrown error and a throttled request (429) also answer `{"message": "..."}`, never an HTML page.
 
-**Caching.** With a cache time above zero, the data is kept in the application's default cache under a key built from the set, the version, the endpoint's key and the request's route parameters, so each of those is cached separately. A repeat request within the cache time does not call the handler, and the response carries `Cache-Control: max-age=<seconds>, public`. With a cache time of `0` the handler answers every request. An error response or a thrown exception is never cached.
+**Caching.** With a cache time above zero, the data is kept in the cache store `cache_store` names (the application's default store when unset) under a key built from the set, the version, the endpoint's key and the request's route parameters, so each of those is cached separately. A repeat request within the cache time does not call the handler, and the response carries `Cache-Control: max-age=<seconds>, public`. With a cache time of `0` the handler answers every request. An error response or a thrown exception is never cached.
 
 **Clearing the cache.** Each endpoint's key also carries a cache generation, a random token kept in the same store with `forever` (ten years on the database store) and made the first time the endpoint is asked for. Clearing an endpoint gives it a new token, and so does the store losing the token, so the next request calls the handler and the responses cached before are never read again. This needs only `get` and `forever` from the store, so it works with every Laravel cache store, the file and database stores included, which cannot tag.
 
-**What happens to the responses a clear leaves behind depends on the store.** Redis and Memcached evict them at their cache time. The file and database stores delete an expired item only when its key is read, and a cleared response's key never is, so each clear leaves one file or row per cached request until the cache is flushed (`php artisan cache:clear`). On those stores, schedule a flush or use an evicting store where entries change often.
+**What happens to the responses a clear leaves behind depends on the store.** Redis and Memcached evict them at their cache time. The file and database stores delete an expired item only when its key is read, and a cleared response's key never is, so each clear leaves one file or row per cached request until something deletes it. On those stores, schedule `clinical-apis:cache-prune` (below).
 
 An endpoint is cleared:
 
@@ -111,6 +114,35 @@ An endpoint is cleared:
 - by `php artisan clinical-apis:cache-clear <key>`, which clears the one endpoint registered under the key and exits `1`, naming it, when none is.
 
 A change that fires no event (a file edited on disk, an entry whose date passes while Statamic's schedule is not running) is still bounded by the cache time. A CDN or reverse proxy keeps its own copy for the `max-age` the response carries; clearing it is not handled here.
+
+### Pruning cleared responses
+
+`php artisan clinical-apis:cache-prune` deletes the endpoints' expired responses from the file or database store, and nothing else: a live response, the cache generations (which never expire) and the rest of the application's cache stay. A cleared response has expired once its cache time has passed since it was cached, so a run removes everything cleared at least that long before. Schedule it in the host, at least as often as entries change:
+
+```php
+// routes/console.php
+use Illuminate\Support\Facades\Schedule;
+
+Schedule::command('clinical-apis:cache-prune')->hourly();
+```
+
+What it deletes depends on the store `cache_store` names:
+
+| Store | What the command does |
+| --- | --- |
+| database | Deletes the expired rows whose key begins with the store's prefix and `clinical_apis:`. The table can be shared with the rest of the application. |
+| file | Deletes the expired files of a store the endpoints have to themselves. A file does not record its key, so the command fails, naming the reason, on the application's default store or on a store whose directory is, holds or sits inside another configured file store's directory or lock directory. |
+| any other | Prints that the store drops expired items itself, and exits `0`. |
+
+On the file store, give the responses a store of their own in `config/cache.php` and name it in `CLINICAL_APIS_CACHE_STORE`:
+
+```php
+// config/cache.php, under 'stores'
+'clinical_apis' => [
+    'driver' => 'file',
+    'path' => storage_path('framework/cache/clinical-apis'),
+],
+```
 
 **Deprecation.** A deprecated endpoint keeps answering, with a `Deprecation` header: `@<Unix time>` when `deprecated` is a moment (RFC 9745), `true` when it is only `true`. A `sunset` adds a `Sunset` header with that time as an HTTP date (RFC 8594). Error responses the handler returns carry the headers too; an error it throws does not.
 
@@ -154,4 +186,4 @@ The first and third also run the denylist check. Each takes a response, read as 
 
 ## Find a Doc provider endpoints
 
-The endpoint set the add-on ships, its settings and every field of its payload are on [Provider endpoints](Provider-endpoints.md).
+The endpoint set the add-on ships, its settings and every field of its payload are on [Provider endpoints](Provider-endpoints.md). The temporary WordPress-shaped copy of it, for the app until it reads `v1`, is on [WordPress provider endpoints](WordPress-provider-endpoints.md).

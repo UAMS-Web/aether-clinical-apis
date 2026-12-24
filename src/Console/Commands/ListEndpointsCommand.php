@@ -101,7 +101,7 @@ final class ListEndpointsCommand extends Command
             'set' => $definition->set,
             'version' => $definition->version,
             'method' => $definition->method,
-            'path' => '/'.($prefix === '' ? '' : $prefix.'/').$definition->uri(),
+            'path' => '/'.$definition->servedPath($prefix),
             'cache_ttl' => $registry->cacheTtlFor($definition),
             'throttle_per_minute' => $registry->throttleFor($definition),
             'deprecated' => $definition->deprecated !== false,
