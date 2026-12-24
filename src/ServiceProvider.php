@@ -4,8 +4,14 @@ declare(strict_types=1);
 
 namespace UAMSWeb\Aether\ClinicalApis;
 
+use Illuminate\Contracts\Cache\Factory as CacheFactory;
+use Illuminate\Contracts\Cache\Repository as Cache;
+use Illuminate\Contracts\Config\Repository as Config;
 use Statamic\Providers\AddonServiceProvider;
 use UAMSWeb\Aether\ClinicalApis\FindADoc\FindADocEndpoints;
+use UAMSWeb\Aether\ClinicalApis\Http\EndpointCacheGeneration;
+use UAMSWeb\Aether\ClinicalApis\Http\EndpointCacheStore;
+use UAMSWeb\Aether\ClinicalApis\Http\EndpointDispatcher;
 use UAMSWeb\Aether\ClinicalApis\Routing\EndpointRouteMounter;
 
 /**
@@ -55,7 +61,8 @@ class ServiceProvider extends AddonServiceProvider
 
     /**
      * Merge the add-on's configuration, so a host that publishes no copy still
-     * reads every default and one that publishes a partial copy keeps the rest.
+     * reads every default and one that publishes a partial copy keeps the rest,
+     * and give the endpoints the cache store it names.
      */
     #[\Override]
     public function register(): void
@@ -63,6 +70,11 @@ class ServiceProvider extends AddonServiceProvider
         // Merge the package defaults under the host's own values
         $this->mergeConfigFrom(self::CONFIG_FILE, 'clinical_apis');
         $this->mergeConfigFrom(self::FIND_A_DOC_CONFIG_FILE, 'find_a_doc_api');
+
+        // Keep the endpoints' responses and cache generations in the configured store
+        $this->app->when([EndpointDispatcher::class, EndpointCacheGeneration::class])
+            ->needs(Cache::class)
+            ->give(fn (): Cache => $this->app->make(CacheFactory::class)->store(EndpointCacheStore::name($this->app->make(Config::class))));
     }
 
     /**

@@ -16,15 +16,15 @@ use UAMSWeb\Aether\ClinicalApis\EndpointDefinition;
  * `forever`, so it works with every Laravel cache store, the file and database
  * stores included, which cannot tag. A store that evicts (Redis, Memcached)
  * drops the unread responses at their cache time; the file and database stores
- * delete an expired item only when its key is read, so theirs stay until the
- * cache is flushed.
+ * delete an expired item only when its key is read, so theirs stay until
+ * `clinical-apis:cache-prune` deletes them or the cache is flushed.
  */
 final class EndpointCacheGeneration
 {
     /**
      * Hold the cache the tokens and the responses are kept in.
      *
-     * @param  Cache  $cache  The application's default cache store.
+     * @param  Cache  $cache  The store `EndpointCacheStore` names.
      */
     public function __construct(private readonly Cache $cache) {}
 
@@ -72,6 +72,6 @@ final class EndpointCacheGeneration
      */
     public static function keyFor(EndpointDefinition $definition): string
     {
-        return "clinical_apis:generation:{$definition->key}";
+        return EndpointCacheStore::KEY_PREFIX."generation:{$definition->key}";
     }
 }

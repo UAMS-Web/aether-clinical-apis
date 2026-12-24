@@ -26,11 +26,12 @@ it('registers its service provider in the host', function (): void {
 });
 
 it('merges its config defaults under the clinical_apis key', function (): void {
-    // Expect the URL prefix, the request limit and the cache time the ticket names
+    // Expect the URL prefix, the request limit and the cache time the ticket names, and no store of the endpoints' own
     expect(config('clinical_apis'))->toBe([
         'route_prefix' => 'api',
         'rate_limit_per_minute' => 60,
         'cache_ttl' => 300,
+        'cache_store' => null,
     ]);
 });
 
