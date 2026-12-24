@@ -136,7 +136,7 @@ trait AssertsClinicalApiContract
     {
         // Read a declared list the way a definition reads it
         if (\is_array($allowedKeys)) {
-            return EndpointDefinition::allowedKeyTree('given in the test', $allowedKeys);
+            return EndpointDefinition::allowedKeyTree('given in the test', $allowedKeys, '');
         }
 
         // Find a registered endpoint by its key

@@ -143,7 +143,7 @@ final readonly class EndpointDefinition
      *
      * @throws InvalidArgumentException When an entry is neither a key name nor a key name with a list, or a key is declared twice.
      */
-    public static function allowedKeyTree(string $key, array $declared, string $path = ''): array
+    public static function allowedKeyTree(string $key, array $declared, string $path): array
     {
         $tree = [];
         foreach ($declared as $name => $children) {

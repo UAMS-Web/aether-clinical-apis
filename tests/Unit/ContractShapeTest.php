@@ -22,7 +22,7 @@ covers(ContractShape::class);
  */
 function contractTree(array $declared): array
 {
-    return EndpointDefinition::allowedKeyTree('contract.test', $declared);
+    return EndpointDefinition::allowedKeyTree('contract.test', $declared, '');
 }
 
 /**
