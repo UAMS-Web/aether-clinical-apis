@@ -159,3 +159,13 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 
 **Companion.** None.
 
+## 2026-12-24: Contract assertions ship in `src/Testing`, with a nested `allowedKeys` list and a type-only snapshot (#10)
+
+**Decision.** An endpoint definition takes `allowedKeys`, a nested list: a bare name for a scalar or a list of scalars, `'name' => [...]` for an object or a list of objects with those keys. The trait `AssertsClinicalApiContract`, in `src/Testing` so a host's suite autoloads it, asserts a payload's keys against that list, asserts no key named in `ContractShape::DENIED_KEYS` appears at any depth (in any case), and asserts the payload's shape against a stored JSON snapshot of key names and value types. The first and third assertions also run the denylist. A missing snapshot is written and the assertion fails.
+
+**Why.** A list payload and an object payload read the same way under one nested form, which keeps a provider-style declaration short. Case-insensitive matching catches `NPI` and `Email`. Writing a missing snapshot but failing means a snapshot is never trusted before someone has read it. The assertion logic lives in `ContractShape`, a plain class, so it is tested without PHPUnit's assertion classes, which PHPUnit marks internal.
+
+**Rejected.** Enforcing `allowedKeys` when a request is answered, which #10 leaves out of scope. A snapshot of values, which fails on every content edit. Passing on a missing snapshot, which lets a first run record a leaked key as the contract.
+
+**Companion.** None.
+

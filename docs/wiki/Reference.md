@@ -36,6 +36,7 @@ A package registers its endpoints from its service provider's `register()` metho
 | `cacheTtl` | seconds, `0` for none | `cache_ttl` | How long the endpoint's data is cached. |
 | `deprecated` | `false`, `true`, or a `DateTimeInterface` | `false` | Marks the endpoint deprecated, from the given moment if there is one. |
 | `sunset` | a `DateTimeInterface`, on a deprecated endpoint only | none | When the endpoint stops answering. |
+| `allowedKeys` | a nested list of key names | none | The keys the payload may hold, for the contract tests below; not enforced when a request is answered. |
 | `watches` | a list of collection handles | none | The collections the endpoint reads. Saving, deleting or reaching the scheduled date of an entry in one of them clears the endpoint's cached responses. |
 
 The endpoint is served at `{route_prefix}/{version}/{set}/{path}`, behind the `api` middleware group and a `throttle` limit, ahead of the host's own routes, so a greedy front-end route such as `{entry}/{section}` cannot answer its URL.
@@ -112,6 +113,24 @@ An endpoint is cleared:
 A change that fires no event (a file edited on disk, an entry whose date passes while Statamic's schedule is not running) is still bounded by the cache time. A CDN or reverse proxy keeps its own copy for the `max-age` the response carries; clearing it is not handled here.
 
 **Deprecation.** A deprecated endpoint keeps answering, with a `Deprecation` header: `@<Unix time>` when `deprecated` is a moment (RFC 9745), `true` when it is only `true`. A `sunset` adds a `Sunset` header with that time as an HTTP date (RFC 8594). Error responses the handler returns carry the headers too; an error it throws does not.
+
+## Contract tests
+
+The mobile app reads these payloads and cannot be updated with the site, so a host's tests can pin each endpoint's response with `UAMSWeb\Aether\ClinicalApis\Testing\AssertsClinicalApiContract`. `use` it in a test case, or `uses(AssertsClinicalApiContract::class)` in a Pest file; it needs nothing else in a suite that boots the application.
+
+**Declaring the keys.** `allowedKeys` names each key the payload may hold. A bare name allows a scalar or a list of scalars; `'name' => [...]` allows an object, or a list of objects, holding those keys. A list payload, such as an index, is read element by element:
+
+```php
+allowedKeys: ['id', 'name', 'specialties', 'locations' => ['name', 'city']],
+```
+
+| Assertion | Fails when |
+| --- | --- |
+| `assertClinicalApiAllowedKeys($response, 'set.key')` | the payload holds a key the endpoint's `allowedKeys` do not declare, naming each path (such as `locations[0].fax`). The second argument may also be a definition or a list in the same form. An endpoint with no `allowedKeys` fails. |
+| `assertClinicalApiNoDeniedKeys($response)` | the payload holds `npi`, `email`, `telephone`, `epic_ser_id`, `uams_workday_id` or `gender` as a key name at any depth, in any case. |
+| `assertClinicalApiMatchesSnapshot($response, $path)` | the payload's shape (each key name and value type: `string`, `int`, `float`, `bool`, `null`, an object or a list) differs from the stored JSON file. A changed value does not fail it. |
+
+The first and third also run the denylist check. Each takes a response, read as the `data` of its envelope, or the payload as an array. A missing snapshot file is written from the payload and the assertion fails, so a new snapshot is reviewed and committed before it guards anything; to accept a changed shape, delete the file and run the test again.
 
 ## Listing the registered endpoints
 

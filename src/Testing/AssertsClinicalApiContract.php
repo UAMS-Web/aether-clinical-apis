@@ -1,0 +1,135 @@
+<?php
+
+declare(strict_types=1);
+
+namespace UAMSWeb\Aether\ClinicalApis\Testing;
+
+use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Assert;
+use Symfony\Component\HttpFoundation\Response;
+use UAMSWeb\Aether\ClinicalApis\ClinicalApiRegistry;
+use UAMSWeb\Aether\ClinicalApis\EndpointDefinition;
+
+/**
+ * Contract assertions for a clinical API endpoint's payload, for any test
+ * suite that boots the add-on, a host's included: `use` the trait in a test
+ * case or a Pest file and call the assertions.
+ *
+ * A response's payload is the `data` of its `{"version", "data"}` envelope;
+ * an array is read as the payload itself. Every assertion also fails when the
+ * payload holds a key `ContractShape::DENIED_KEYS` names, at any depth.
+ */
+trait AssertsClinicalApiContract
+{
+    /**
+     * Assert the payload holds only the keys the endpoint declares in `allowedKeys`, and no denied key.
+     *
+     * @param  TestResponse<Response>|array<array-key, mixed>  $payload  A response, or the payload itself.
+     * @param  EndpointDefinition|string|array<array-key, mixed>  $allowedKeys  A definition, a registered endpoint's key, or the allowed keys as a definition takes them.
+     */
+    public function assertClinicalApiAllowedKeys(TestResponse|array $payload, EndpointDefinition|string|array $allowedKeys): void
+    {
+        $data = self::clinicalApiPayload($payload);
+        self::clinicalApiRefuseDeniedKeys($data);
+
+        $undeclared = ContractShape::undeclaredPaths($data, self::clinicalApiAllowedTree($allowedKeys));
+        Assert::assertSame([], $undeclared, 'The clinical API payload holds keys its endpoint does not declare: '.implode(', ', $undeclared).'.');
+    }
+
+    /**
+     * Assert the payload holds no key `ContractShape::DENIED_KEYS` names, at any depth.
+     *
+     * @param  TestResponse<Response>|array<array-key, mixed>  $payload  A response, or the payload itself.
+     */
+    public function assertClinicalApiNoDeniedKeys(TestResponse|array $payload): void
+    {
+        self::clinicalApiRefuseDeniedKeys(self::clinicalApiPayload($payload));
+    }
+
+    /**
+     * Fail when a payload holds a denied key, naming each one's path.
+     *
+     * @param  mixed  $data  The payload, which may be a scalar.
+     */
+    private static function clinicalApiRefuseDeniedKeys(mixed $data): void
+    {
+        $denied = ContractShape::deniedPaths($data);
+        Assert::assertSame([], $denied, 'The clinical API payload holds keys no endpoint may return: '.implode(', ', $denied).'.');
+    }
+
+    /**
+     * Assert the payload's shape (key names and value types, not values) matches a stored snapshot, and it holds no denied key.
+     *
+     * A missing snapshot is written from the payload and the assertion fails,
+     * so a new snapshot is reviewed and committed before it guards anything.
+     * To accept a changed shape, delete the file and run the test again.
+     *
+     * @param  TestResponse<Response>|array<array-key, mixed>  $payload  A response, or the payload itself.
+     * @param  string  $snapshot  The snapshot file's path, such as `tests/Snapshots/providers.index.json`.
+     */
+    public function assertClinicalApiMatchesSnapshot(TestResponse|array $payload, string $snapshot): void
+    {
+        $data = self::clinicalApiPayload($payload);
+        self::clinicalApiRefuseDeniedKeys($data);
+        $shape = json_encode(ContractShape::shape($data), JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n";
+
+        // Write a missing snapshot and fail, so it is reviewed before it is trusted
+        if (! is_file($snapshot)) {
+            if (! is_dir(\dirname($snapshot))) {
+                mkdir(\dirname($snapshot), 0o777, true);
+            }
+
+            file_put_contents($snapshot, $shape);
+            Assert::fail("The clinical API snapshot [{$snapshot}] did not exist and has been written; review it, commit it and run the test again.");
+        }
+
+        // Compare the shapes, re-encoded so the file's spacing does not matter
+        $stored = json_decode((string) file_get_contents($snapshot), true, 512, JSON_THROW_ON_ERROR);
+        Assert::assertSame(
+            json_encode($stored, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n",
+            $shape,
+            "The clinical API payload's shape no longer matches the snapshot [{$snapshot}]. If the change is intended, delete the snapshot and run the test again.",
+        );
+    }
+
+    /**
+     * The payload: a response's `data`, or the array given.
+     *
+     * @param  TestResponse<Response>|array<array-key, mixed>  $payload  A response, or the payload itself.
+     * @return mixed The payload.
+     */
+    private static function clinicalApiPayload(TestResponse|array $payload): mixed
+    {
+        if (\is_array($payload)) {
+            return $payload;
+        }
+
+        $body = $payload->json();
+        if (! \is_array($body) || ! \array_key_exists('data', $body)) {
+            Assert::fail('The response is not a clinical API envelope: its JSON has no `data`.');
+        }
+
+        return $body['data'];
+    }
+
+    /**
+     * The allowed-key tree a definition, a registered key or a declared list names.
+     *
+     * @param  EndpointDefinition|string|array<array-key, mixed>  $allowedKeys  The definition, its key, or the keys.
+     * @return array<string, mixed> The tree.
+     */
+    private static function clinicalApiAllowedTree(EndpointDefinition|string|array $allowedKeys): array
+    {
+        // Read a declared list the way a definition reads it
+        if (\is_array($allowedKeys)) {
+            return EndpointDefinition::allowedKeyTree('given in the test', $allowedKeys);
+        }
+
+        // Find a registered endpoint by its key
+        $definition = \is_string($allowedKeys)
+            ? app(ClinicalApiRegistry::class)->find($allowedKeys) ?? Assert::fail("No clinical API endpoint is registered with the key [{$allowedKeys}].")
+            : $allowedKeys;
+
+        return $definition->allowedKeys ?? Assert::fail("The clinical API endpoint [{$definition->key}] declares no allowedKeys.");
+    }
+}

@@ -129,3 +129,30 @@ it('refuses a watched collection that is not a handle, naming it', function (mix
     'a number' => [5, 'int'],
     'null' => [null, 'null'],
 ]);
+
+it('declares no allowed keys unless given', function (): void {
+    expect(endpointDefinition()->allowedKeys)->toBeNull();
+});
+
+it('reads allowed keys as a tree: null for a scalar key, a subtree for an object key', function (): void {
+    expect(endpointDefinition(['allowedKeys' => ['id', 'locations' => ['name', 'geo' => ['lat', 'lng']], 'tags' => []]])->allowedKeys)
+        ->toBe(['id' => null, 'locations' => ['name' => null, 'geo' => ['lat' => null, 'lng' => null]], 'tags' => []]);
+});
+
+it('refuses an allowed key that is not a key name or a key name with a list, naming where', function (array $allowedKeys, string $where): void {
+    expect(fn (): EndpointDefinition => endpointDefinition(['allowedKeys' => $allowedKeys]))
+        ->toThrow(InvalidArgumentException::class, "The clinical API endpoint [set.items] declares an allowed key {$where} that is neither a key name nor a key name with a list of its keys.");
+})->with([
+    'an empty name' => [[''], 'at the top level'],
+    'a number' => [[5], 'at the top level'],
+    'a named scalar' => [['id' => 'string'], 'at the top level'],
+    'a nested empty name' => [['locations' => ['geo' => ['']]], 'under [locations.geo]'],
+]);
+
+it('refuses an allowed key declared twice, naming where', function (array $allowedKeys, string $message): void {
+    expect(fn (): EndpointDefinition => endpointDefinition(['allowedKeys' => $allowedKeys]))
+        ->toThrow(InvalidArgumentException::class, "The clinical API endpoint [set.items] declares the allowed key {$message}.");
+})->with([
+    'as a scalar and an object' => [['id', 'id' => ['x']], '[id] twice at the top level'],
+    'twice as a scalar, nested' => [['locations' => ['name', 'name']], '[name] twice under [locations]'],
+]);
