@@ -76,8 +76,8 @@ final class ListEndpointsCommand extends Command
                 $row['version'],
                 $row['method'],
                 $row['path'],
-                (string) $row['cache_ttl'],
-                (string) $row['throttle_per_minute'],
+                $row['cache_ttl'],
+                $row['throttle_per_minute'],
                 $this->deprecation($definition),
             ], $rows, $definitions),
         );

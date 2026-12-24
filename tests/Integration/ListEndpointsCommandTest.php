@@ -113,6 +113,14 @@ it('prints each endpoint once as JSON, with the definition and the configured de
         ->and([$byKey['fixture.deprecated']['deprecated'], $byKey['fixture.deprecated']['deprecated_at'], $byKey['fixture.deprecated']['sunset']])->toBe([true, null, null]);
 });
 
+it('prints the JSON indented, with slashes left unescaped', function (): void {
+    Artisan::call('clinical-apis:list', ['--json' => true]);
+
+    expect(Artisan::output())
+        ->toContain("[\n    {\n        \"key\": \"fixture.echo\",")
+        ->toContain('"path": "/api/v1/fixture/echo/{id}",');
+});
+
 it('shows only the endpoints of the version given with --api-version', function (): void {
     expect(array_column(listEndpointsJson(['--api-version' => 'v2']), 'key'))->toBe(['fixture.cached.v2']);
 
@@ -127,7 +135,9 @@ it('shows only the endpoints of the version given with --api-version', function 
 it('says so and succeeds when no endpoint is registered', function (): void {
     listEndpointsRegistry();
 
-    listEndpoints()->expectsOutput('No clinical API endpoints are registered.')->assertExitCode(0);
+    // The message and nothing else: no empty table under it
+    expect(Artisan::call('clinical-apis:list'))->toBe(0)
+        ->and(trim(Artisan::output()))->toBe('No clinical API endpoints are registered.');
     expect(listEndpointsJson())->toBe([]);
 });
 
