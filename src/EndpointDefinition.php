@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace UAMSWeb\Aether\ClinicalApis;
 
+use DateTimeInterface;
 use InvalidArgumentException;
 
 /**
@@ -37,8 +38,10 @@ final readonly class EndpointDefinition
      * @param  string  $method  The HTTP method; the registry accepts only `GET`.
      * @param  ?int  $throttlePerMinute  Requests a client may make each minute, or null for the configured default.
      * @param  ?int  $cacheTtl  Seconds a response is cached, or null for the configured default.
+     * @param  DateTimeInterface|bool  $deprecated  False while current; true, or the moment it was deprecated, once deprecated.
+     * @param  ?DateTimeInterface  $sunset  When a deprecated endpoint stops answering, if that is known.
      *
-     * @throws InvalidArgumentException When a segment, the action, the throttle or the cache time is not usable.
+     * @throws InvalidArgumentException When a segment, the action, the throttle or the cache time is not usable, or a sunset is set on an endpoint that is not deprecated.
      */
     public function __construct(
         public string $key,
@@ -50,6 +53,8 @@ final readonly class EndpointDefinition
         string $method = 'GET',
         public ?int $throttlePerMinute = null,
         public ?int $cacheTtl = null,
+        public DateTimeInterface|bool $deprecated = false,
+        public ?DateTimeInterface $sunset = null,
     ) {
         // Refuse a key that cannot name a route
         if (trim($key) === '') {
@@ -75,6 +80,11 @@ final readonly class EndpointDefinition
 
         if ($cacheTtl !== null && $cacheTtl < 0) {
             throw new InvalidArgumentException("The clinical API endpoint [{$key}] has the cache time [{$cacheTtl}]; it must be 0 or more seconds.");
+        }
+
+        // Refuse a sunset on an endpoint that is not deprecated
+        if ($sunset instanceof DateTimeInterface && $deprecated === false) {
+            throw new InvalidArgumentException("The clinical API endpoint [{$key}] has a sunset date but is not deprecated; deprecate it too.");
         }
 
         // Normalize the method and the path

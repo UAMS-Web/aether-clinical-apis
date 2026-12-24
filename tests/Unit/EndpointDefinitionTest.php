@@ -89,3 +89,18 @@ it('refuses a throttle below one request a minute', function (): void {
 it('refuses a negative cache time', function (): void {
     endpointDefinition(['cacheTtl' => -1]);
 })->throws(InvalidArgumentException::class, 'has the cache time [-1]');
+
+it('is current unless deprecated, and keeps a deprecation moment and sunset', function (): void {
+    // Deprecate with a moment and a sunset
+    $deprecatedAt = new DateTimeImmutable('2026-12-01T00:00:00Z');
+    $sunset = new DateTimeImmutable('2027-06-30T00:00:00Z');
+    $definition = endpointDefinition(['deprecated' => $deprecatedAt, 'sunset' => $sunset]);
+
+    expect(endpointDefinition())->deprecated->toBeFalse()->sunset->toBeNull()
+        ->and($definition)->deprecated->toBe($deprecatedAt)->sunset->toBe($sunset)
+        ->and(endpointDefinition(['deprecated' => true, 'sunset' => $sunset]))->deprecated->toBeTrue();
+});
+
+it('refuses a sunset on an endpoint that is not deprecated', function (): void {
+    endpointDefinition(['sunset' => new DateTimeImmutable('2027-06-30T00:00:00Z')]);
+})->throws(InvalidArgumentException::class, 'has a sunset date but is not deprecated');

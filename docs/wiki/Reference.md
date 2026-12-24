@@ -29,11 +29,13 @@ A package registers its endpoints from its service provider's `register()` metho
 | `version` | one URL segment | | The version segment, such as `v1`. |
 | `set` | one URL segment | | The endpoint set segment, such as `find-a-doc`. |
 | `path` | a path below the set, with `{parameters}` | | Where the endpoint is served below the set; empty serves the set's root. |
-| `action` | an invokable controller class | | Answers the request. |
+| `action` | an invokable class | | Returns the endpoint's data, or an error response (see below). |
 | `description` | a string | empty | What the endpoint returns. |
 | `method` | `GET` | `GET` | Any other method is refused. |
 | `throttlePerMinute` | a whole number, 1 or more | `rate_limit_per_minute` | Requests a client may make each minute. |
-| `cacheTtl` | seconds, `0` for none | `cache_ttl` | How long a response is cached. |
+| `cacheTtl` | seconds, `0` for none | `cache_ttl` | How long the endpoint's data is cached. |
+| `deprecated` | `false`, `true`, or a `DateTimeInterface` | `false` | Marks the endpoint deprecated, from the given moment if there is one. |
+| `sunset` | a `DateTimeInterface`, on a deprecated endpoint only | none | When the endpoint stops answering. |
 
 The endpoint is served at `{route_prefix}/{version}/{set}/{path}`, behind the `api` middleware group and a `throttle` limit, ahead of the host's own routes, so a greedy front-end route such as `{entry}/{section}` cannot answer its URL.
 
@@ -47,6 +49,7 @@ The registry refuses, with an `EndpointRegistrationException` naming every endpo
 ```php
 use UAMSWeb\Aether\ClinicalApis\EndpointDefinition;
 use UAMSWeb\Aether\ClinicalApis\Facades\ClinicalApi;
+use UAMSWeb\Aether\ClinicalApis\Http\EndpointResponse;
 
 public function register(): void
 {
@@ -60,4 +63,39 @@ public function register(): void
         description: 'One provider by slug.',
     ));
 }
+
+// The handler returns data, or an error response
+final class ShowProvider
+{
+    public function __invoke(string $provider): array|JsonResponse
+    {
+        $person = $this->repository->findEligible($provider);
+
+        return $person === null
+            ? EndpointResponse::notFound('Provider not found or not available.')
+            : $this->transformer->toArray($person);
+    }
+}
 ```
+
+## Responses
+
+The handler returns the endpoint's data: an array, an `Arrayable`, or any value JSON can encode. Every endpoint answers it in the same envelope, with the definition's version:
+
+```json
+{"version": "v1", "data": {"slug": "jane-doe"}}
+```
+
+A handler that cannot answer returns an error from `UAMSWeb\Aether\ClinicalApis\Http\EndpointResponse` instead, whose body is `{"message": "..."}`:
+
+| Helper | Status | Default message |
+| --- | --- | --- |
+| `EndpointResponse::notFound($message)` | 404 | `Not found.` |
+| `EndpointResponse::unavailable($message)` | 503 | `Temporarily unavailable.` |
+| `EndpointResponse::error($status, $message)` | the status given | none |
+
+A handler may also throw, as with `abort(404, 'Provider not found.')`. Every endpoint request is answered as JSON whatever its `Accept` header, so a thrown error and a throttled request (429) also answer `{"message": "..."}`, never an HTML page.
+
+**Caching.** With a cache time above zero, the data is kept in the application's default cache under a key built from the set, the version, the endpoint's key and the request's route parameters, so each of those is cached separately. A repeat request within the cache time does not call the handler, and the response carries `Cache-Control: max-age=<seconds>, public`. With a cache time of `0` the handler answers every request. An error response or a thrown exception is never cached. Clearing the cache when content changes is not handled yet.
+
+**Deprecation.** A deprecated endpoint keeps answering, with a `Deprecation` header: `@<Unix time>` when `deprecated` is a moment (RFC 9745), `true` when it is only `true`. A `sunset` adds a `Sunset` header with that time as an HTTP date (RFC 8594). Error responses the handler returns carry the headers too; an error it throws does not.

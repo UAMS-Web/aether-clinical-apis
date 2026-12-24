@@ -9,14 +9,17 @@ use Illuminate\Contracts\Foundation\CachesRoutes;
 use Illuminate\Routing\RouteCollection;
 use Illuminate\Routing\Router;
 use UAMSWeb\Aether\ClinicalApis\ClinicalApiRegistry;
+use UAMSWeb\Aether\ClinicalApis\Http\EndpointDispatcher;
+use UAMSWeb\Aether\ClinicalApis\Http\Middleware\AcceptJson;
 
 /**
  * Mounts every registered endpoint as a route.
  *
  * Each endpoint is a GET route at `{prefix}/{version}/{set}/{path}`, named
- * `clinical-apis.{key}`, behind the `api` middleware group and a per-minute
- * throttle. The route's action carries the endpoint's key and resolved cache
- * time under `clinical_api`, for the response layer to read.
+ * `clinical-apis.{key}`, answered by `EndpointDispatcher` behind `AcceptJson`,
+ * the `api` middleware group and a per-minute throttle. The route's action
+ * carries the endpoint's key under `clinical_api.key`, which the dispatcher
+ * looks the definition up by.
  *
  * The endpoints are then moved ahead of every route already added, so a greedy
  * route registered before the add-on booted cannot answer an endpoint's URL;
@@ -57,18 +60,12 @@ final class EndpointRouteMounter
 
         foreach ($this->registry->all() as $definition) {
             // Serve the endpoint behind the API group and its throttle
-            $route = $this->router->get("{$prefix}/{$definition->uri()}", $definition->action)
+            $route = $this->router->get("{$prefix}/{$definition->uri()}", EndpointDispatcher::class)
                 ->name(self::NAME_PREFIX.$definition->key)
-                ->middleware(['api', \sprintf('throttle:%d,1', $this->registry->throttleFor($definition))]);
+                ->middleware([AcceptJson::class, 'api', \sprintf('throttle:%d,1', $this->registry->throttleFor($definition))]);
 
-            // Record the endpoint's key and cache time for the response layer
-            $route->setAction([
-                ...$route->action,
-                'clinical_api' => [
-                    'key' => $definition->key,
-                    'cache_ttl' => $this->registry->cacheTtlFor($definition),
-                ],
-            ]);
+            // Record the endpoint's key for the dispatcher
+            $route->setAction([...$route->action, 'clinical_api' => ['key' => $definition->key]]);
         }
 
         // Put the endpoints ahead of the routes added before them

@@ -4,22 +4,20 @@ declare(strict_types=1);
 
 namespace UAMSWeb\Aether\ClinicalApis\Tests\Fixtures;
 
-use Illuminate\Http\JsonResponse;
-
 /**
- * An endpoint action for the registry tests: it answers with its route
- * parameter, so a test can tell it answered and not another route.
+ * An endpoint handler for the registry tests: it returns its route parameter
+ * as data, so a test can tell it answered and not another route.
  */
 final class EchoController
 {
     /**
-     * Answer with the route parameter.
+     * Return the route parameter.
      *
      * @param  string  $id  The `{id}` route parameter.
-     * @return JsonResponse The parameter, under `echo`.
+     * @return array{echo: string} The parameter, under `echo`.
      */
-    public function __invoke(string $id): JsonResponse
+    public function __invoke(string $id): array
     {
-        return new JsonResponse(['echo' => $id]);
+        return ['echo' => $id];
     }
 }
