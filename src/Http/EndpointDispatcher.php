@@ -72,6 +72,9 @@ final class EndpointDispatcher
 
         // Read the data from the cache when the endpoint is cached, else from the handler
         try {
+            // A time of zero gives the same answer through the cache, whose put() stores nothing for a time of
+            // zero or less, so the lower bound of this comparison is an equivalent mutant
+            // @pest-mutate-ignore: GreaterToGreaterOrEqual, DecrementInteger
             $data = $ttl > 0
                 ? $this->cache->remember(EndpointCacheKey::for($definition, $route->originalParameters()), $ttl, $build)
                 : $build();

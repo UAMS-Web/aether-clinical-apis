@@ -20,8 +20,5 @@ final class EndpointAnswered extends RuntimeException
      *
      * @param  Response  $response  The response the handler returned.
      */
-    public function __construct(public readonly Response $response)
-    {
-        parent::__construct('The endpoint handler answered with a response.');
-    }
+    public function __construct(public readonly Response $response) {}
 }

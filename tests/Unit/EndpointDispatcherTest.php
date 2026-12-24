@@ -11,6 +11,7 @@ use Illuminate\Routing\Route;
 use UAMSWeb\Aether\ClinicalApis\ClinicalApiRegistry;
 use UAMSWeb\Aether\ClinicalApis\EndpointDefinition;
 use UAMSWeb\Aether\ClinicalApis\Http\EndpointDispatcher;
+use UAMSWeb\Aether\ClinicalApis\Tests\Fixtures\CountingController;
 use UAMSWeb\Aether\ClinicalApis\Tests\Fixtures\EchoController;
 use UAMSWeb\Aether\ClinicalApis\Tests\Fixtures\HandlerCalls;
 
@@ -26,16 +27,17 @@ use UAMSWeb\Aether\ClinicalApis\Tests\Fixtures\HandlerCalls;
  * A dispatcher over a registry holding the given definition.
  *
  * @param  ?EndpointDefinition  $definition  The definition to register, if any.
+ * @param  ?Container  $container  The container handlers are built from, or a new one when null.
  * @return EndpointDispatcher The dispatcher.
  */
-function dispatcherFor(?EndpointDefinition $definition): EndpointDispatcher
+function dispatcherFor(?EndpointDefinition $definition, ?Container $container = null): EndpointDispatcher
 {
     $registry = new ClinicalApiRegistry(new Repository(['clinical_apis' => ['route_prefix' => 'api', 'rate_limit_per_minute' => 60, 'cache_ttl' => 0]]));
     if ($definition instanceof EndpointDefinition) {
         $registry->register($definition);
     }
 
-    return new EndpointDispatcher($registry, new Container, new CacheRepository(new ArrayStore));
+    return new EndpointDispatcher($registry, $container ?? new Container, new CacheRepository(new ArrayStore));
 }
 
 /**
@@ -83,3 +85,26 @@ it('refuses a route whose action carries no key', function (): void {
 it('refuses an endpoint whose action is not invokable', function (): void {
     dispatcherFor(new EndpointDefinition(key: 'set.items', version: 'v1', set: 'set', path: 'items/{id}', action: HandlerCalls::class))(requestForKey('set.items'));
 })->throws(LogicException::class, 'names the action ['.HandlerCalls::class.'], which is not invokable');
+
+it('caches an endpoint whose cache time is one second', function (): void {
+    // Dispatch the same request twice to a counting handler cached for one second
+    $container = new Container;
+    $dispatcher = dispatcherFor(new EndpointDefinition(key: 'set.items', version: 'v1', set: 'set', path: 'items/{id}', action: CountingController::class, cacheTtl: 1), $container);
+    $dispatcher(requestForKey('set.items'));
+    $response = $dispatcher(requestForKey('set.items'));
+
+    // Expect one call, and the one second in the header
+    expect($container->make(HandlerCalls::class)->count)->toBe(1)
+        ->and($response->headers->get('Cache-Control'))->toBe('max-age=1, public');
+});
+
+it('treats a route whose key is not a string as naming no endpoint', function (): void {
+    // A route action whose key is a number
+    $request = Request::create('/api/v1/set/items/7');
+    $route = new Route('GET', 'api/v1/set/items/{id}', ['clinical_api' => ['key' => 7]]);
+    $route->bind($request);
+
+    $request->setRouteResolver(fn (): Route => $route);
+
+    dispatcherFor(null)($request);
+})->throws(LogicException::class, 'names the clinical API endpoint [], which is not registered');
