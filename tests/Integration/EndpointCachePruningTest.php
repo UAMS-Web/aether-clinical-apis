@@ -242,6 +242,27 @@ it('refuses a store whose path reaches the same place through `..`', function ()
     }
 });
 
+it("refuses a store whose existing directory holds another store's existing directory", function (): void {
+    app('files')->ensureDirectoryExists(pruningDirectory().'/data');
+    config()->set('cache.stores.clinical_apis_neighbor', ['driver' => 'file', 'path' => pruningDirectory().'/data']);
+    config()->set('clinical_apis.cache_store', 'clinical_apis_files');
+
+    pruningCommand()->expectsOutputToContain('one the [clinical_apis_neighbor] store also uses')->assertFailed();
+});
+
+it('refuses a store held in another store at the filesystem root', function (): void {
+    // The root of the drive or filesystem the store's directory is on
+    $root = pruningDirectory();
+    while (dirname($root) !== $root) {
+        $root = dirname($root);
+    }
+
+    config()->set('cache.stores.clinical_apis_neighbor', ['driver' => 'file', 'path' => $root]);
+    config()->set('clinical_apis.cache_store', 'clinical_apis_files');
+
+    pruningCommand()->expectsOutputToContain('one the [clinical_apis_neighbor] store also uses')->assertFailed();
+});
+
 it('prunes a store beside another one under a directory neither has made yet', function (): void {
     app('files')->ensureDirectoryExists(pruningDirectory().'-parent');
     config()->set('cache.stores.clinical_apis_files', ['driver' => 'file', 'path' => pruningDirectory().'-parent/shared/store']);

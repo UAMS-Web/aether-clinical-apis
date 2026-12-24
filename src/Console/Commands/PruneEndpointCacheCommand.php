@@ -209,8 +209,8 @@ final class PruneEndpointCacheCommand extends Command
      */
     private static function overlaps(string $one, string $other): bool
     {
-        $a = self::normalizedPath($one).'/';
-        $b = self::normalizedPath($other).'/';
+        $a = rtrim(self::normalizedPath($one), '/').'/';
+        $b = rtrim(self::normalizedPath($other), '/').'/';
 
         return str_starts_with($a, $b) || str_starts_with($b, $a);
     }
@@ -218,11 +218,13 @@ final class PruneEndpointCacheCommand extends Command
     /**
      * A directory path resolved and written one way, for comparing.
      *
+     * A directory that does not exist yet is resolved through its nearest
+     * ancestor that does, so it compares equal with the same directory reached
+     * another way (on Windows, a short `RUNNER~1` name and the long one). A `..`
+     * below the part that exists is kept as written, not collapsed.
+     *
      * @param  string  $path  A directory path.
-     *                        A directory that does not exist yet is resolved through its nearest
-     *                        ancestor that does, so it compares equal with the same directory reached
-     *                        another way (on Windows, a short `RUNNER~1` name and the long one).
-     * @return string The path, resolved as far as it exists, with `/` separators and no trailing one.
+     * @return string The path, resolved as far as it exists, with `/` separators.
      */
     private static function normalizedPath(string $path): string
     {
@@ -234,9 +236,10 @@ final class PruneEndpointCacheCommand extends Command
             $current = \dirname($current);
         }
 
-        // Write it with `/` separators, which only Windows paths need. The walk stops at a root, which
-        // exists, so `realpath()` has resolved something whenever the path is absolute and the
-        // unresolved fallback is reached only by a path with no existing ancestor
+        // Write it with `/` separators: `realpath()` answers with `\` on Windows. Only Windows paths
+        // carry one, so dropping the replacement is equivalent on Linux, where the mutation run is,
+        // and two existing nested store directories catch it on Windows. The walk stops at a root,
+        // which exists, so the unresolved fallback is reached only by a path with no existing ancestor
         // @pest-mutate-ignore: UnwrapStrReplace, FalseToTrue
         return str_replace('\\', '/', ($resolved === false ? $current : $resolved).$below);
     }
