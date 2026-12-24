@@ -65,7 +65,9 @@
         "sort-packages": true,
         "platform": {
             "php": "8.4.27",
-            "ext-gd": "8.4.27"
+            "ext-gd": "8.4.27",
+            "ext-xmlreader": "8.4.27",
+            "ext-zip": "8.4.27"
         },
         "allow-plugins": {
             "cweagans/composer-patches": true,

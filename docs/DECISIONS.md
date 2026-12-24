@@ -86,11 +86,11 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 
 **Companion.** None.
 
-## 2026-12-23: `config.platform` declares `ext-gd` (#4)
+## 2026-12-23: `config.platform` declares `ext-gd`, `ext-xmlreader` and `ext-zip` (#4)
 
-**Decision.** `composer.json` declares `ext-gd` in `config.platform`, beside the PHP pin, so Composer installs the lock on a PHP without the `gd` extension.
+**Decision.** `composer.json` declares `ext-gd`, `ext-xmlreader` and `ext-zip` in `config.platform`, beside the PHP pin, so Composer installs the lock on a PHP without those extensions.
 
-**Why.** `uams-web/aether-clinical` pulls in `maatwebsite/excel`, whose `phpoffice/phpspreadsheet` and `phpoffice/wmf` require `ext-gd`. The chain's `pest` job on `windows-latest` installs PHP through `setup-php` with no extension list, and that PHP has no `gd`, so `composer install` refused the lock and the job failed before Pest ran. Nothing this add-on runs or tests reads a spreadsheet or an image through `gd`. `config.platform` applies only to this repository's own installs: a host that requires the add-on resolves against its own PHP.
+**Why.** `uams-web/aether-clinical` pulls in `maatwebsite/excel`, whose `phpoffice/phpspreadsheet` requires `ext-gd`, `ext-xmlreader` and `ext-zip` (and `phpoffice/wmf` `ext-gd`); no other locked package requires those three. The chain's `pest` job on `windows-latest` installs PHP through `setup-php` with no extension list, and that PHP lacked `gd` and then `zip`, so `composer install` refused the lock and the job failed before Pest ran. Nothing this add-on runs or tests reads a spreadsheet or an image. `config.platform` applies only to this repository's own installs: a host that requires the add-on resolves against its own PHP.
 
 **Rejected.** Dropping the Windows Pest leg, which would undo the entry above on Pest running on Windows. Installing `gd` on the runner, which needs an extensions input the chain does not have yet (`UAMS-Web/uams-ci-workflows#206`); when it ships, that input replaces this entry.
 
