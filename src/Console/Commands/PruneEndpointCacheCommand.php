@@ -37,6 +37,9 @@ final class PruneEndpointCacheCommand extends Command
     /**
      * Rows read and deleted at a time on the database store.
      */
+    // The page size bounds memory and statement length only: any size deletes the same rows, so a
+    // size one larger or smaller is an equivalent mutant
+    // @pest-mutate-ignore: DecrementInteger, IncrementInteger
     private const int DELETE_CHUNK = 500;
 
     /**
@@ -91,6 +94,9 @@ final class PruneEndpointCacheCommand extends Command
 
         // Read the expired rows under the prefix a page at a time, after the last key read
         do {
+            // The LIKE only narrows what is read: every key is checked against the prefix before it is
+            // deleted, so matching every key instead deletes the same rows, more slowly
+            // @pest-mutate-ignore: ConcatRemoveLeft
             $query = $store->getConnection()->table($table)
                 ->where('expiration', '<=', $now)
                 ->where('key', 'like', $prefix.'%');
@@ -175,7 +181,7 @@ final class PruneEndpointCacheCommand extends Command
      * @param  Config  $config  The cache stores' configuration.
      * @param  string  $name  The endpoints' store, which is left out.
      * @param  string  $directory  The endpoints' store's directory.
-     * @return list<string> The names of the stores that overlap it.
+     * @return list<array-key> The names of the stores that overlap it.
      */
     private function storesSharing(Config $config, string $name, string $directory): array
     {
@@ -187,7 +193,7 @@ final class PruneEndpointCacheCommand extends Command
 
             foreach ([$settings['path'] ?? null, $settings['lock_path'] ?? null] as $path) {
                 if (\is_string($path) && self::overlaps($path, $directory)) {
-                    $sharing[] = (string) $other;
+                    $sharing[] = $other;
 
                     break;
                 }
@@ -200,9 +206,9 @@ final class PruneEndpointCacheCommand extends Command
     /**
      * Whether one directory is the other or holds it.
      *
-     * Each path is resolved through `realpath()` when it exists, so a symbolic
-     * link or a `..` names the directory it leads to, and compared with `/` as
-     * its separator, without a trailing one, and on Windows without case.
+     * Each path is resolved through `realpath()` as far as it exists, so a
+     * symbolic link or a `..` names the directory it leads to, and compared with
+     * `/` as its separator and no trailing one.
      *
      * @param  string  $one  A directory path.
      * @param  string  $other  Another directory path.
@@ -220,14 +226,24 @@ final class PruneEndpointCacheCommand extends Command
      * A directory path resolved and written one way, for comparing.
      *
      * @param  string  $path  A directory path.
-     * @return string The path, resolved where it exists, with `/` separators and no trailing one.
+     *                        A directory that does not exist yet is resolved through its nearest
+     *                        ancestor that does, so it compares equal with the same directory reached
+     *                        another way (on Windows, a short `RUNNER~1` name and the long one).
+     * @return string The path, resolved as far as it exists, with `/` separators and no trailing one.
      */
     private static function normalizedPath(string $path): string
     {
-        $resolved = realpath($path);
-        $normalized = rtrim(str_replace('\\', '/', \is_string($resolved) ? $resolved : $path), '/');
+        // Walk up to the nearest ancestor that exists, keeping the names below it
+        $current = $path;
+        $below = '';
+        while (($resolved = realpath($current)) === false && \dirname($current) !== $current) {
+            $below = '/'.basename($current).$below;
+            $current = \dirname($current);
+        }
 
-        return PHP_OS_FAMILY === 'Windows' ? strtolower($normalized) : $normalized;
+        // Write it with `/` separators, which only Windows paths need
+        // @pest-mutate-ignore: UnwrapStrReplace
+        return str_replace('\\', '/', ($resolved === false ? $current : $resolved).$below);
     }
 
     /**

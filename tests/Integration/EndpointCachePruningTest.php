@@ -210,6 +210,39 @@ it("refuses a file store whose directory holds, or is held in, another store's d
     'a lock directory inside it' => ['lock_path', 'locks'],
 ]);
 
+it('names a store once when both its directory and its lock directory overlap', function (): void {
+    config()->set('cache.stores.clinical_apis_neighbor', ['driver' => 'file', 'path' => pruningDirectory().'/data', 'lock_path' => pruningDirectory().'/locks']);
+    config()->set('clinical_apis.cache_store', 'clinical_apis_files');
+
+    expect(Artisan::call('clinical-apis:cache-prune'))->toBe(1)
+        ->and(Artisan::output())->toContain('one the [clinical_apis_neighbor] store also uses')
+        ->not->toContain('[clinical_apis_neighbor], [clinical_apis_neighbor]');
+});
+
+it("prunes a store whose directory only shares the start of another store's name", function (): void {
+    config()->set('cache.stores.clinical_apis_neighbor', ['driver' => 'file', 'path' => substr(pruningDirectory(), 0, -1)]);
+    config()->set('clinical_apis.cache_store', 'clinical_apis_files');
+
+    pruningCommand()->expectsOutput('Deleted 0 expired clinical API response(s) from the [clinical_apis_files] cache store.')->assertSuccessful();
+});
+
+it('refuses a store reached through a symbolic link to the same place', function (): void {
+    $real = pruningDirectory().'-real';
+    $link = pruningDirectory().'-link';
+    app('files')->ensureDirectoryExists($real);
+    symlink($real, $link);
+    config()->set('cache.stores.clinical_apis_files', ['driver' => 'file', 'path' => $real.'/store']);
+    config()->set('cache.stores.clinical_apis_neighbor', ['driver' => 'file', 'path' => $link.'/store/data']);
+    config()->set('clinical_apis.cache_store', 'clinical_apis_files');
+
+    try {
+        pruningCommand()->expectsOutputToContain('one the [clinical_apis_neighbor] store also uses')->assertFailed();
+    } finally {
+        unlink($link);
+        app('files')->deleteDirectory($real);
+    }
+})->skip(PHP_OS_FAMILY === 'Windows', 'Making a symbolic link on Windows needs a privilege the runner may not hold.');
+
 it('deletes only the expired endpoint rows from a shared database store', function (): void {
     pruningCreateTable();
     config()->set('clinical_apis.cache_store', 'clinical_apis_rows');
@@ -241,7 +274,7 @@ it('deletes only the expired endpoint rows from a shared database store', functi
     expect(pruningRowKeys())->toEqual(array_values(array_diff($before, $cleared)))
         ->and(pruningRowKeys())->toContain($live, $prefix.EndpointCacheGeneration::keyFor($definition), $prefix.'other:item', $prefix.'clinical-apis:look-alike')
         ->and(pruningRowKeys())->toHaveCount(4);
-});
+})->skip(! extension_loaded('pdo_sqlite'), 'The database store test needs pdo_sqlite, which the Windows runner does not enable.');
 
 it('deletes more expired rows than one statement carries', function (): void {
     pruningCreateTable();
@@ -254,7 +287,24 @@ it('deletes more expired rows than one statement carries', function (): void {
 
     pruningCommand()->expectsOutput('Deleted 1001 expired clinical API response(s) from the [clinical_apis_rows] cache store.')->assertSuccessful();
     expect(pruningRowKeys())->toBe([]);
-});
+})->skip(! extension_loaded('pdo_sqlite'), 'The database store test needs pdo_sqlite, which the Windows runner does not enable.');
+
+it("reads past a full page of rows that only look like the endpoints'", function (): void {
+    pruningCreateTable();
+    config()->set('clinical_apis.cache_store', 'clinical_apis_rows');
+    $prefix = Cache::store('clinical_apis_rows')->getStore()->getPrefix();
+
+    // The imitations sort before the endpoints' rows (`-` before `_`), so they fill the first page
+    $imitations = array_map(fn (int $i): array => ['key' => $prefix.sprintf('clinical-apis:%04d', $i), 'value' => serialize($i), 'expiration' => 1], range(1, 500));
+    foreach (array_chunk($imitations, 250) as $chunk) {
+        DB::connection('clinical_apis_pruning')->table('cache')->insert($chunk);
+    }
+
+    DB::connection('clinical_apis_pruning')->table('cache')->insert(['key' => $prefix.EndpointCacheStore::KEY_PREFIX.'old', 'value' => serialize('x'), 'expiration' => 1]);
+
+    pruningCommand()->expectsOutput('Deleted 1 expired clinical API response(s) from the [clinical_apis_rows] cache store.')->assertSuccessful();
+    expect(pruningRowKeys())->toHaveCount(500)->not->toContain($prefix.EndpointCacheStore::KEY_PREFIX.'old');
+})->skip(! extension_loaded('pdo_sqlite'), 'The database store test needs pdo_sqlite, which the Windows runner does not enable.');
 
 it('has nothing to prune on a store that drops expired items itself', function (): void {
     config()->set('clinical_apis.cache_store', 'array');
