@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace UAMSWeb\Aether\ClinicalApis;
 
 use Statamic\Providers\AddonServiceProvider;
+use UAMSWeb\Aether\ClinicalApis\Routing\EndpointRouteMounter;
 
 /**
  * Service provider for the add-on.
@@ -55,6 +56,34 @@ class ServiceProvider extends AddonServiceProvider
     {
         // Merge the package defaults under the host's own values
         $this->mergeConfigFrom(self::CONFIG_FILE, 'clinical_apis');
+    }
+
+    /**
+     * Mount the registered endpoints, then boot the add-on as Statamic does.
+     *
+     * The endpoints are mounted here, while the providers boot, and not from
+     * `bootAddon()`, which Statamic runs once the application has booted. The host's
+     * `routes/web.php` and Statamic's own front-end catch-all load in between, and
+     * Laravel takes the first route that matches, so a greedy front-end route such
+     * as `{entry}/{section}` would otherwise answer an endpoint's URL. The mounter
+     * also moves the endpoints ahead of any route a provider added before this one
+     * booted. With the routes cached, the cache already holds the endpoints, so
+     * nothing is mounted. Either way the registry closes, so a definition
+     * registered later fails loudly.
+     *
+     * The registry is not bound here: it is a singleton by its own attribute, and
+     * binding it would drop the instance a provider registered before this one has
+     * already filled.
+     */
+    #[\Override]
+    public function boot(): void
+    {
+        // Mount the endpoints, unless the route cache already holds them, and close the registry
+        $this->app->make(EndpointRouteMounter::class)->mount();
+        $this->app->make(ClinicalApiRegistry::class)->close();
+
+        // Boot the add-on's Statamic parts
+        parent::boot();
     }
 
     /**
