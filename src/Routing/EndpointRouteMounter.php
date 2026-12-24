@@ -15,7 +15,8 @@ use UAMSWeb\Aether\ClinicalApis\Http\Middleware\AcceptJson;
 /**
  * Mounts every registered endpoint as a route.
  *
- * Each endpoint is a GET route at `{prefix}/{version}/{set}/{path}`, named
+ * Each endpoint is a GET route at `{prefix}/{version}/{set}/{path}`, or at its
+ * own `route` when it names one, named
  * `clinical-apis.{key}`, answered by `EndpointDispatcher` behind `AcceptJson`,
  * the `api` middleware group and a per-minute throttle. The route's action
  * carries the endpoint's key under `clinical_api.key`, which the dispatcher
@@ -60,7 +61,7 @@ final class EndpointRouteMounter
 
         foreach ($this->registry->all() as $definition) {
             // Serve the endpoint behind the API group and its throttle
-            $route = $this->router->get("{$prefix}/{$definition->uri()}", EndpointDispatcher::class)
+            $route = $this->router->get($definition->servedPath($prefix), EndpointDispatcher::class)
                 ->name(self::NAME_PREFIX.$definition->key)
                 ->middleware([AcceptJson::class, 'api', \sprintf('throttle:%d,1', $this->registry->throttleFor($definition))]);
 

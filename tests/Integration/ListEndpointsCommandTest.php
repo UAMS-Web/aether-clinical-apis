@@ -75,7 +75,7 @@ it('lists every endpoint another provider registered, in a table with each colum
                 $definition->set,
                 $definition->version,
                 'GET',
-                '/api/'.$definition->uri(),
+                '/'.$definition->servedPath('api'),
                 (string) app(ClinicalApiRegistry::class)->cacheTtlFor($definition),
                 (string) app(ClinicalApiRegistry::class)->throttleFor($definition),
                 match ($definition->key) {

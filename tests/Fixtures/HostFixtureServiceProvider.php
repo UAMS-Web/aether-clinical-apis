@@ -56,6 +56,9 @@ final class HostFixtureServiceProvider extends ServiceProvider
         ClinicalApi::register(new EndpointDefinition(key: 'fixture.cached', version: 'v1', set: 'fixture', path: 'cached/{id}', action: CountingController::class, cacheTtl: 60, watches: ['fixture_watched']));
         ClinicalApi::register(new EndpointDefinition(key: 'fixture.uncached', version: 'v1', set: 'fixture', path: 'uncached/{id}', action: CountingController::class, cacheTtl: 0));
 
+        // An endpoint answered without the envelope, at a route of its own
+        ClinicalApi::register(new EndpointDefinition(key: 'fixture.bare', version: 'v1', set: 'fixture', path: 'bare/{id}', action: CountingController::class, cacheTtl: 60, envelope: false, route: 'fixture-bare/{id}'));
+
         // The same handler under another version, so the cache keys must differ by version
         ClinicalApi::register(new EndpointDefinition(key: 'fixture.cached.v2', version: 'v2', set: 'fixture', path: 'cached/{id}', action: CountingController::class, cacheTtl: 60));
 

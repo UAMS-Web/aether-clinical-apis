@@ -39,8 +39,10 @@ A worked example, with versioning rules, is the guide [Register an endpoint](Reg
 | `sunset` | a `DateTimeInterface`, on a deprecated endpoint only | none | When the endpoint stops answering. |
 | `allowedKeys` | a nested list of key names | none | The keys the payload may hold, for the contract tests below; not enforced when a request is answered. |
 | `watches` | a list of collection handles | none | The collections the endpoint reads. Saving, deleting or reaching the scheduled date of an entry in one of them clears the endpoint's cached responses. |
+| `envelope` | `true` or `false` | `true` | Whether the data is answered as `{"version": ..., "data": ...}`; `false` answers it as it is. |
+| `route` | a whole path, with `{parameters}` | none | Serves the endpoint at this path instead of `{route_prefix}/{version}/{set}/{path}`, for a path another system fixed, such as `wp-json/wp/v2/provider`. |
 
-The endpoint is served at `{route_prefix}/{version}/{set}/{path}`, behind the `api` middleware group and a `throttle` limit, ahead of the host's own routes, so a greedy front-end route such as `{entry}/{section}` cannot answer its URL.
+The endpoint is served at `{route_prefix}/{version}/{set}/{path}`, or at its `route`, behind the `api` middleware group and a `throttle` limit, ahead of the host's own routes, so a greedy front-end route such as `{entry}/{section}` cannot answer its URL.
 
 The registry refuses, with an `EndpointRegistrationException` naming every endpoint involved:
 
@@ -184,4 +186,4 @@ The first and third also run the denylist check. Each takes a response, read as 
 
 ## Find a Doc provider endpoints
 
-The endpoint set the add-on ships, its settings and every field of its payload are on [Provider endpoints](Provider-endpoints.md).
+The endpoint set the add-on ships, its settings and every field of its payload are on [Provider endpoints](Provider-endpoints.md). The temporary WordPress-shaped copy of it, for the app until it reads `v1`, is on [WordPress provider endpoints](WordPress-provider-endpoints.md).

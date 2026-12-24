@@ -10,6 +10,7 @@ use DateTimeZone;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Contracts\Support\Arrayable;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use LogicException;
@@ -22,7 +23,8 @@ use UAMSWeb\Aether\ClinicalApis\EndpointDefinition;
  * it returns, and marks a deprecated endpoint's responses.
  *
  * A handler returns its data (an array, an `Arrayable` or any value JSON can
- * encode), which is answered as `{"version": ..., "data": ...}`. With a cache
+ * encode), which is answered as `{"version": ..., "data": ...}`, or as it is
+ * when the definition turns the envelope off. With a cache
  * time above zero the data is kept under `EndpointCacheKey` for that many
  * seconds, so a repeat request within it does not call the handler, and the
  * response says `Cache-Control: max-age=<seconds>, public`. The key carries
@@ -86,8 +88,9 @@ final class EndpointDispatcher
             return $this->markDeprecation($endpointAnswered->response, $definition);
         }
 
-        // Wrap the data, and let clients keep a cached endpoint's response as long as the server does
-        $response = EndpointResponse::envelope($definition->version, $data);
+        // Wrap the data unless the endpoint answers it bare, and let clients keep a cached endpoint's response
+        // as long as the server does
+        $response = $definition->envelope ? EndpointResponse::envelope($definition->version, $data) : new JsonResponse($data);
         if ($ttl > 0) {
             $response->setPublic()->setMaxAge($ttl);
         }

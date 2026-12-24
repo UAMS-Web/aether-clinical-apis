@@ -11,8 +11,10 @@ use InvalidArgumentException;
  * One read-only endpoint the registry mounts.
  *
  * The endpoint is served at `{prefix}/{version}/{set}/{path}`, where the prefix
- * comes from `clinical_apis.route_prefix`. A throttle or cache time left null
- * inherits the configured default when the registry resolves it.
+ * comes from `clinical_apis.route_prefix`, or at its own `route` when it names
+ * one. A throttle or cache time left null inherits the configured default when
+ * the registry resolves it. The response wraps the data as
+ * `{"version": ..., "data": ...}` unless `envelope` is false.
  */
 final readonly class EndpointDefinition
 {
@@ -43,6 +45,11 @@ final readonly class EndpointDefinition
     public ?array $allowedKeys;
 
     /**
+     * The path the endpoint is served at instead of `{prefix}/{version}/{set}/{path}`, without leading or trailing slashes; null to use that path.
+     */
+    public ?string $route;
+
+    /**
      * Describe an endpoint.
      *
      * @param  string  $key  A unique key, also the route name's suffix, such as `find-a-doc.providers.index`.
@@ -58,8 +65,10 @@ final readonly class EndpointDefinition
      * @param  ?DateTimeInterface  $sunset  When a deprecated endpoint stops answering, if that is known.
      * @param  array<array-key, mixed>  $watches  The handles of the collections the endpoint reads; saving, deleting or reaching the scheduled date of one of their entries clears its cached responses.
      * @param  ?array<array-key, mixed>  $allowedKeys  The keys the payload may hold, for the contract tests: `'name'` for a scalar or a list of scalars, `'name' => [...]` for an object or a list of objects with those keys; null when not declared.
+     * @param  bool  $envelope  Whether the response wraps the data as `{"version": ..., "data": ...}`; false answers the data as it is.
+     * @param  ?string  $route  The whole path to serve the endpoint at, such as `wp-json/wp/v2/provider`, in place of the prefix, version, set and path; null to serve it at those.
      *
-     * @throws InvalidArgumentException When a segment, the action, the throttle, the cache time, a watched handle or the allowed keys are not usable, or a sunset is set on an endpoint that is not deprecated.
+     * @throws InvalidArgumentException When a segment, the action, the throttle, the cache time, a watched handle, the allowed keys or the route are not usable, or a sunset is set on an endpoint that is not deprecated.
      */
     public function __construct(
         public string $key,
@@ -75,6 +84,8 @@ final readonly class EndpointDefinition
         public ?DateTimeInterface $sunset = null,
         array $watches = [],
         ?array $allowedKeys = null,
+        public bool $envelope = true,
+        ?string $route = null,
     ) {
         // Refuse a key that cannot name a route
         if (trim($key) === '') {
@@ -124,7 +135,14 @@ final readonly class EndpointDefinition
             }
         }
 
-        // Normalize the method, the path and the watched collections
+        // Refuse a route that is not a path of segments and route parameters
+        $route = $route === null ? null : trim($route, '/');
+        if ($route !== null && preg_match('#^(?:[A-Za-z0-9._-]+|\{[A-Za-z_][A-Za-z0-9_]*\})(?:/(?:[A-Za-z0-9._-]+|\{[A-Za-z_][A-Za-z0-9_]*\}))*$#', $route) !== 1) {
+            throw new InvalidArgumentException("The clinical API endpoint [{$key}] has the route [{$route}], which is not a path of URL segments and route parameters.");
+        }
+
+        // Normalize the method, the path, the route and the watched collections
+        $this->route = $route;
         $this->method = strtoupper($method);
         $this->path = trim($path, '/');
         $this->watches = $handles;
@@ -175,14 +193,32 @@ final readonly class EndpointDefinition
     }
 
     /**
+     * The path the endpoint is served at: its own route, or the URI below the prefix.
+     *
+     * @param  string  $prefix  The configured route prefix, without leading or trailing slashes; empty for none.
+     * @return string The path, without leading or trailing slashes.
+     */
+    public function servedPath(string $prefix): string
+    {
+        if ($this->route !== null) {
+            return $this->route;
+        }
+
+        return $prefix === '' ? $this->uri() : "{$prefix}/{$this->uri()}";
+    }
+
+    /**
      * The method and URI with every route parameter's name blanked, so two
      * definitions Laravel would match alike compare equal.
+     *
+     * An endpoint with its own route is compared by that route, with a leading
+     * `/` so it never equals a URI below the prefix by accident.
      *
      * @return string The method, a space and the URI, such as `GET v1/set/items/{}`.
      */
     public function signature(): string
     {
-        return $this->method.' '.preg_replace('/\{[^}]*\}/', '{}', $this->uri());
+        return $this->method.' '.preg_replace('/\{[^}]*\}/', '{}', $this->route === null ? $this->uri() : '/'.$this->route);
     }
 
     /**
@@ -192,6 +228,6 @@ final readonly class EndpointDefinition
      */
     public function describe(): string
     {
-        return "[{$this->key}] {$this->method} {$this->uri()}";
+        return "[{$this->key}] {$this->method} ".($this->route === null ? $this->uri() : '/'.$this->route);
     }
 }

@@ -177,3 +177,12 @@ it('mounts the endpoints when the application caches routes but has not cached t
 
     expect(routeUris($router))->toBe(['api/v1/set/items']);
 });
+
+it('mounts an endpoint with its own route at that route, outside the prefix', function (): void {
+    [$router, $registry, $container] = mounterFixture();
+    $registry->register(new EndpointDefinition(key: 'wp.show', version: 'v1', set: 'set', path: 'items/{id}', action: EchoController::class, route: 'wp-json/wp/v2/provider/{id}'));
+    new EndpointRouteMounter($router, $registry, $container)->mount();
+
+    expect(routeUris($router))->toBe(['wp-json/wp/v2/provider/{id}'])
+        ->and($router->getRoutes()->getRoutes()[0]->getName())->toBe('clinical-apis.wp.show');
+});

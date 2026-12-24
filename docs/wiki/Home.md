@@ -18,6 +18,7 @@ The [README](https://github.com/UAMS-Web/aether-clinical-apis#readme) keeps an o
 
 - [Reference](Reference.md): the configuration, every argument of an endpoint definition, responses, caching, contract tests and the commands.
 - [Provider endpoints](Provider-endpoints.md): the Find a Doc provider endpoints, their settings and every field they return.
+- [WordPress provider endpoints](WordPress-provider-endpoints.md): the temporary WordPress-shaped copy the app reads until it moves to `v1`, and where each WordPress key comes from.
 
 ## Project
 

@@ -141,3 +141,14 @@ it("marks the error response a deprecated endpoint's handler returns", function 
 it('adds no deprecation headers to a current endpoint', function (): void {
     $this->get('/api/v1/fixture/echo/a')->assertOk()->assertHeaderMissing('Deprecation')->assertHeaderMissing('Sunset');
 });
+
+it('answers an endpoint without the envelope as its bare data at its own route, cached as any other', function (): void {
+    $this->getJson('/fixture-bare/a')
+        ->assertOk()
+        ->assertExactJson(['id' => 'a', 'call' => 1])
+        ->assertHeader('Cache-Control', 'max-age=60, public');
+
+    $this->getJson('/fixture-bare/a')->assertExactJson(['id' => 'a', 'call' => 1]);
+
+    expect(handlerCalls())->toBe(1);
+});

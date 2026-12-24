@@ -188,3 +188,25 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 **Rejected.** A scheduled flush of a dedicated store, which drops live responses with the dead ones and, on a shared database table, the whole application cache. Deleting the previous generation's keys at clear time, which reaches only an endpoint with no route parameters. Pruning every expired file of the default store, which deletes items that are not the endpoints'. A key index per endpoint, for the race the #8 entry describes.
 
 **Companion.** None.
+
+## 2026-12-24: A temporary WordPress-shaped provider set, at the WordPress paths with no envelope (#44, deciding #12)
+
+**Decision.** An endpoint definition takes `envelope` (default `true`) and `route` (default none). With `envelope` false the data is answered as it is; with a `route` the endpoint is served at that whole path instead of `{route_prefix}/{version}/{set}/{path}`. Its signature then compares by that path, prefixed with `/`, so the registry still refuses a duplicate. The add-on registers two such endpoints, `wordpress.providers.index` at `/wp-json/wp/v2/provider` (a bare list of post objects, with WordPress's paging parameters and `X-WP-Total` headers) and `wordpress.providers.show` at `/wp-json/wp/v2/provider/{id}`, serving the providers the `v1` set exposes in the UAMSWP-Find-a-Doc plugin's shape. A record imported from WordPress keeps its WordPress id; one made in Statamic gets 10^12 plus 40 bits of the SHA-1 of its entry id. The set is temporary and is removed once the app reads `v1`. The hostname cutover is out of scope.
+
+**Why.** #12 chose a compatibility endpoint so the shipped app needs no change, which means its exact paths, its bare list, its ids and its headers. Both options are off by default, so no existing endpoint's response changes. The whole list is cached under the index's key and both handlers read it, so the watched collections still clear it and a single post does not rebuild every provider.
+
+**Rejected.** Serving the WordPress shape inside the envelope, which the app cannot read. A separate router outside the registry, which would lose the throttle, the route ordering, the watches and `clinical-apis:list`. Hashing the whole entry id into an integer past 2^53, which a JavaScript client cannot read exactly.
+
+**Companion.** None.
+
+## 2026-12-24: The WordPress-shaped set serves `physician_npi` and `physician_gender`; `v1` is unchanged here (#44)
+
+**Decision.** `provider_meta` carries `physician_npi` and `physician_gender` as WordPress does. The `v1` payload and `ContractShape::DENIED_KEYS` do not change in this ticket; whether `v1` serves them is #45.
+
+**Why.** Gender is a public facet that filters the provider list on the public provider-finder site. The NPI is publicly exposed to fetch patient-survey star ratings. Both are in the public NPPES record. The earlier `v1` exclusion came from a general no-personal-data rule (`UAMS-Web/uams-statamic-archive#1043`, `#1484`, and #10 here) that never listed fields with a reason; the general rule since given is that anything public on profiles or facets is not excluded. Nothing else `v1` leaves out (email, telephone, fax, the Epic and Workday ids) is served.
+
+**Gap.** `ContractShape::DENIED_KEYS` matches whole key names, so a prefixed key such as `physician_npi` or `physician_email` passes the denylist unnoticed. This set's own test pins its shape and asserts the other private values never appear in the body; the denylist itself is #45's.
+
+**Rejected.** Leaving the two keys out, which breaks the app's gender filter and ratings. Adding them to `v1` in the same change, which is #45's decision.
+
+**Companion.** None.

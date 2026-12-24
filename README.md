@@ -10,8 +10,10 @@ An endpoint is a registration and a handler: the add-on routes it under a versio
 | --- | --- |
 | `GET /api/v1/find-a-doc/providers` | Every provider eligible for a clinical profile and searchable. |
 | `GET /api/v1/find-a-doc/providers/{provider}` | One such provider by entry id. |
+| `GET /wp-json/wp/v2/provider` | Temporary: the same providers as WordPress post objects, for the app until it reads `v1`. |
+| `GET /wp-json/wp/v2/provider/{id}` | Temporary: one such provider by its WordPress post id. |
 
-While `uams-web/aether-clinical` still serves these two paths itself, the add-on leaves them to it. The fields they return are listed on the wiki's [Provider endpoints](https://github.com/UAMS-Web/aether-clinical-apis/wiki/Provider-endpoints) page.
+While `uams-web/aether-clinical` still serves these two paths itself, the add-on leaves them to it. The fields they return are listed on the wiki's [Provider endpoints](https://github.com/UAMS-Web/aether-clinical-apis/wiki/Provider-endpoints) page. The temporary WordPress-shaped paths answer with no envelope, in the shape the UAMSWP-Find-a-Doc plugin gave, and are described on the [WordPress provider endpoints](https://github.com/UAMS-Web/aether-clinical-apis/wiki/WordPress-provider-endpoints) page.
 
 Eligibility and searchability are decided by `uams-web/aether-clinical` and `uams-web/aether-people`. Endpoints call their services and never re-implement those rules, so the site and the app agree about who is shown.
 
