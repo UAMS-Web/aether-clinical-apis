@@ -29,7 +29,8 @@ final class EndpointCacheKey
         ksort($parameters);
 
         return \sprintf(
-            'clinical_apis:%s:%s:%s:%s:%s',
+            '%s%s:%s:%s:%s:%s',
+            EndpointCacheStore::KEY_PREFIX,
             $definition->set,
             $definition->version,
             $definition->key,

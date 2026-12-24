@@ -39,7 +39,7 @@ final class EndpointDispatcher
      *
      * @param  ClinicalApiRegistry  $registry  The registered endpoints.
      * @param  Container  $container  Builds and calls the handlers.
-     * @param  Cache  $cache  Keeps the endpoints' data.
+     * @param  Cache  $cache  Keeps the endpoints' data: the store `EndpointCacheStore` names.
      * @param  EndpointCacheGeneration  $generation  Each endpoint's cache generation, which clearing replaces.
      */
     public function __construct(
