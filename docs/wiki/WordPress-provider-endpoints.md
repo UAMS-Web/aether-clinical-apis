@@ -64,7 +64,7 @@ The keys, in WordPress's order. A list WordPress fills only when it has entries 
 | `provider_podcast` | string | The RadioMD widget WordPress embeds, naming `podcast_guest_name_uams_health_talk`. |
 | `physician_languages` | string | The `language` codes' names, joined with `, `. |
 | `physician_eligible_appointments` | string or number | `appointments_query` as `"1"` or `"0"`; the number `0` for a resident, as WordPress gives it. |
-| `physician_thumbnail`, `physician_photo` | string or null | The `portrait` cropped to 253 by 337 and 778 by 1038, as absolute URLs; null with no portrait. |
+| `physician_thumbnail`, `physician_photo` | string or null | The `portrait` cropped on its focal point to 253 by 337 and 778 by 1038, as absolute Glide URLs; null with no portrait, or when the URL cannot be built, which is logged as a warning. |
 | `physician_referral_required` | string or null | `referral_required` as `"1"` or `"0"`. |
 | `physician_portal` | object | `name`: the portal of the first published location. `content`: always empty, as Statamic has no source. `url`: `{"title": "", "url": <the portal's website>, "target": ""}`, or null with no website. |
 | `physician_clinical_focus`, `physician_academic_bio` | string | `clinical_focus` and `bio_academic`, as HTML. |

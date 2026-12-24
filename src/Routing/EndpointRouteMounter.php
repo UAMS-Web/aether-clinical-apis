@@ -9,6 +9,7 @@ use Illuminate\Contracts\Foundation\CachesRoutes;
 use Illuminate\Routing\RouteCollection;
 use Illuminate\Routing\Router;
 use UAMSWeb\Aether\ClinicalApis\ClinicalApiRegistry;
+use UAMSWeb\Aether\ClinicalApis\Exceptions\EndpointRegistrationException;
 use UAMSWeb\Aether\ClinicalApis\Http\EndpointDispatcher;
 use UAMSWeb\Aether\ClinicalApis\Http\Middleware\AcceptJson;
 
@@ -49,6 +50,8 @@ final class EndpointRouteMounter
     /**
      * Add a route for every registered endpoint, in registration order, unless
      * the routes are cached: the cache then already holds the endpoints.
+     *
+     * @throws EndpointRegistrationException When two endpoints are served at the same method and path.
      */
     public function mount(): void
     {
@@ -57,6 +60,8 @@ final class EndpointRouteMounter
             return;
         }
 
+        // Refuse two endpoints served at the same path, which Laravel would collapse into one route
+        $this->registry->refuseDuplicateServedPaths();
         $prefix = $this->registry->prefix();
 
         foreach ($this->registry->all() as $definition) {

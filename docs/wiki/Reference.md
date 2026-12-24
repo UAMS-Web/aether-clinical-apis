@@ -47,7 +47,7 @@ The endpoint is served at `{route_prefix}/{version}/{set}/{path}`, or at its `ro
 The registry refuses, with an `EndpointRegistrationException` naming every endpoint involved:
 
 - a second endpoint with a key already registered;
-- a second endpoint with the same method and path, even with its route parameters named differently;
+- a second endpoint with the same method and path, even with its route parameters named differently, or with a `route` equal to another's path below the prefix (refused when the endpoints are mounted);
 - an endpoint whose method is not `GET`;
 - an endpoint registered after the add-on has booted, which would never be served.
 

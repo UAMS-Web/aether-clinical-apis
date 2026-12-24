@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace UAMSWeb\Aether\ClinicalApis\FindADoc\WordPress;
 
+use Exception;
+use Illuminate\Support\Facades\Log;
 use Statamic\Contracts\Assets\Asset as AssetContract;
 use Statamic\Entries\Entry;
 use Statamic\Facades\Asset;
@@ -12,9 +14,9 @@ use Statamic\Facades\Image;
 use Statamic\Facades\Term;
 use Statamic\Facades\URL;
 use Statamic\Fields\Value;
+use Statamic\Imaging\GlideImageManipulator;
 use Statamic\Taxonomies\LocalizedTerm;
 use Statamic\Taxonomies\Term as TaxonomyTerm;
-use Throwable;
 use UAMSWeb\Aether\Enums\LanguageBCP47;
 use UAMSWeb\Aether\People\Support\RoleTitleValue;
 use UAMSWeb\Aether\People\Support\TraineeType;
@@ -184,9 +186,9 @@ final class WordPressProviderMeta
     public static function escapeJs(string $text): string
     {
         $escaped = htmlspecialchars($text, ENT_COMPAT | ENT_HTML401, 'UTF-8', false);
-        $escaped = (string) preg_replace('/&#(x)?0*(?(1)27|39);?/i', "'", $escaped);
+        $escaped = (string) preg_replace('/&#(x)?0*(?(1)27|39);?/i', "'", stripslashes($escaped));
 
-        return str_replace(["\r", "\n", "'"], ['', '\\n', "\\'"], $escaped);
+        return str_replace(["\r", "\n"], ['', '\\n'], addslashes($escaped));
     }
 
     /**
@@ -400,10 +402,19 @@ final class WordPressProviderMeta
             return null;
         }
 
-        // A portrait Glide cannot crop is left out, as WordPress leaves out one it cannot size
+        // Crop on the focal point through the manipulator's own `fit()`, which turns `crop_focal` into
+        // `crop-<focus>`; passed as a parameter it reaches Glide as is and Glide fits instead of cropping.
+        // A portrait whose URL cannot be built is left out and logged, as WordPress leaves out one it cannot size
         try {
-            $url = Image::manipulate($asset, ['w' => $size[0], 'h' => $size[1], 'fit' => 'crop_focal']);
-        } catch (Throwable) {
+            $manipulator = Image::manipulate($asset);
+            $url = $manipulator instanceof GlideImageManipulator ? $manipulator->width((string) $size[0])->height((string) $size[1])->fit('crop_focal')->build() : null;
+        } catch (Exception $exception) {
+            Log::warning('The WordPress-shaped provider payload left out a portrait whose image URL could not be built.', [
+                'person' => $person->id(),
+                'portrait' => $path,
+                'exception' => $exception->getMessage(),
+            ]);
+
             return null;
         }
 
@@ -574,7 +585,7 @@ final class WordPressProviderMeta
                 $lng = (float) $map['lng'];
                 $data['location_lat'] = $lat;
                 $data['location_lng'] = $lng;
-                $data['location_directions'] = '<a class="btn btn-outline-primary" href="https://www.google.com/maps/dir/Current+Location/'.$lat.','.$lng.'" target="_blank" aria-label="Get Directions to '.$title.'">Get Directions</a>';
+                $data['location_directions'] = '<a class="btn btn-outline-primary" href="https://www.google.com/maps/dir/Current+Location/'.$lat.','.$lng.'" target="_blank" aria-label="Get Directions to '.htmlspecialchars($title, ENT_QUOTES | ENT_HTML5, 'UTF-8', false).'">Get Directions</a>';
             }
 
             $locations[$this->postIds->of($location)] = $data;

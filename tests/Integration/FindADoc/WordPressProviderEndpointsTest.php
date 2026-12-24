@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
+use Statamic\Assets\Asset as AssetInstance;
+use Statamic\Assets\AssetContainer as AssetContainerInstance;
 use Statamic\Entries\Entry as EntryInstance;
+use Statamic\Facades\Asset;
 use Statamic\Facades\Collection as CollectionFacade;
 use Statamic\Facades\Entry;
 use Statamic\Taxonomies\Taxonomy as TaxonomyInstance;
@@ -131,13 +134,21 @@ function wpCast(): void
 }
 
 /**
+ * A saved entry by id.
+ */
+function wpFind(string $id): EntryInstance
+{
+    $entry = Entry::find($id);
+
+    return $entry instanceof EntryInstance ? $entry : throw new RuntimeException("The entry [{$id}] is missing.");
+}
+
+/**
  * McCoy's entry.
  */
 function wpMccoy(): EntryInstance
 {
-    $entry = Entry::find('prov-mccoy');
-
-    return $entry instanceof EntryInstance ? $entry : throw new RuntimeException('McCoy is missing.');
+    return wpFind('prov-mccoy');
 }
 
 /**
@@ -347,4 +358,84 @@ it('registers the set whichever add-on serves the Find a Doc set, with no envelo
     expect(array_map(fn (EndpointDefinition $definition): ?string => $definition->route, $definitions))->toBe(['wp-json/wp/v2/provider', 'wp-json/wp/v2/provider/{id}'])
         ->and(array_map(fn (EndpointDefinition $definition): bool => $definition->envelope, $definitions))->toBe([false, false])
         ->and(array_map(fn (EndpointDefinition $definition): int => (int) $definition->cacheTtl, $definitions))->toBe([0, 0]);
+});
+
+it('crops the portrait on its focal point to both WordPress sizes, as absolute URLs', function (): void {
+    wpCast();
+
+    // A portraits container on a disk of this test's own, holding one image with a focal point
+    $root = fadApiStacheDirectory().'/portraits-disk';
+    config()->set('filesystems.disks.wp-portraits', ['driver' => 'local', 'root' => $root, 'url' => '/portraits']);
+    app('files')->ensureDirectoryExists($root);
+    $image = imagecreatetruecolor(40, 40);
+    imagejpeg($image, $root.'/mccoy.jpg');
+    imagedestroy($image);
+    $container = new AssetContainerInstance;
+    $container->handle('portraits');
+    $container->disk('wp-portraits');
+    $container->save();
+
+    $asset = Asset::find('portraits::mccoy.jpg');
+    if (! $asset instanceof AssetInstance) {
+        throw new RuntimeException('The portrait is missing.');
+    }
+
+    $asset->set('focus', '30-60-1');
+    $asset->save();
+
+    $mccoy = wpMccoy();
+    $mccoy->set('portrait', 'mccoy.jpg');
+    $mccoy->saveQuietly();
+
+    $post = wpIndex()[0];
+    $meta = mustBeArray($post['provider_meta'] ?? null, 'provider_meta');
+    foreach (['physician_thumbnail' => [253, 337], 'physician_photo' => [778, 1038]] as $key => [$width, $height]) {
+        $url = mustBeString($meta[$key] ?? null, $key);
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+
+        expect($url)->toStartWith('http')
+            ->and($query)->toMatchArray(['w' => (string) $width, 'h' => (string) $height, 'fit' => 'crop-30-60-1']);
+    }
+
+    expect($post['class_list'] ?? null)->toContain('has-post-thumbnail');
+});
+
+it('serves only the published, visible locations and linked entries', function (): void {
+    wpCast();
+    $draft = wpEntry('clinical_conditions', 'cond-draft', ['title' => 'Draft Condition']);
+    $draftEntry = wpFind($draft);
+    $draftEntry->published(false);
+    $draftEntry->saveQuietly();
+
+    $hidden = wpEntry('clinical_conditions', 'cond-hidden', ['title' => 'Hidden Condition', 'editors_only' => true]);
+    $mccoy = wpMccoy();
+    $mccoy->set('conditions', [...mustBeArray($mccoy->get('conditions'), 'conditions'), $draft, $hidden]);
+    $mccoy->saveQuietly();
+
+    $meta = mustBeArray(wpIndex()[0]['provider_meta'] ?? null, 'provider_meta');
+
+    expect($meta['physician_conditions_list'])->toBe('Arrhythmia, Bradycardia')
+        ->and(array_keys(mustBeArray($meta['physician_conditions'], 'conditions')))->not->toContain(WordPressPostId::derive('cond-draft'), WordPressPostId::derive('cond-hidden'));
+});
+
+it('escapes a location title in the directions link', function (): void {
+    wpCast();
+    $location = wpFind('loc-heart');
+    $location->set('title', 'Clinic "A" & <B>');
+    $location->saveQuietly();
+
+    $meta = mustBeArray(wpIndex()[0]['provider_meta'] ?? null, 'provider_meta');
+    $heart = mustBeArray(mustBeArray($meta['physician_locations'] ?? null, 'locations')[WordPressPostId::derive('loc-heart')] ?? null, 'the clinic');
+
+    expect($heart['location_directions'])->toContain('aria-label="Get Directions to Clinic &quot;A&quot; &amp; &lt;B&gt;"')
+        ->and($heart['title'])->toBe('Clinic "A" & <B>');
+});
+
+it('answers an empty list, not an error, for any page of no posts, and reads included ids as numbers', function (): void {
+    wpCast();
+
+    $this->getJson('/wp-json/wp/v2/provider?slug=nobody&page=2')->assertOk()->assertExactJson([])->assertHeader('X-WP-Total', '0')->assertHeader('X-WP-TotalPages', '0');
+
+    expect(array_column(wpIndex('?include=004242'), 'id'))->toBe([4242])
+        ->and(wpIndex('?include=abc'))->toBe([]);
 });

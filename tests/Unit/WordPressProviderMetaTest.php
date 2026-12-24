@@ -57,3 +57,8 @@ it('derives an id above every WordPress id and below 2^53, the same each time', 
         ->not->toBe(WordPressPostId::derive('prov-kirk'))
         ->and(WordPressPostId::DERIVED_FLOOR + 0xFFFFFFFFFF)->toBeLessThan(2 ** 53);
 });
+
+it('strips and re-adds backslashes as esc_js() does, so a trailing one cannot end the string', function (): void {
+    expect(WordPressProviderMeta::escapeJs('Smith\\'))->toBe('Smith')
+        ->and(WordPressProviderMeta::escapeJs('a\\\\b'))->toBe('a\\\\b');
+});

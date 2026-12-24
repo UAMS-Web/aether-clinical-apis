@@ -53,7 +53,8 @@ final class WordPressProviderIndexEndpoint
         // Keep the posts the query names by slug or id
         $posts = $this->posts->all();
         $slugs = self::list($request->query('slug'));
-        $ids = self::list($request->query('include'));
+        // WordPress reads each included id as a whole number, so `0017` names post 17 and `abc` names none
+        $ids = array_map(fn (string $id): string => ctype_digit($id) ? (string) (int) $id : '', self::list($request->query('include')));
         if ($slugs !== []) {
             $posts = array_filter($posts, fn (array $post): bool => \in_array($post['slug'], $slugs, true));
         }
@@ -64,7 +65,8 @@ final class WordPressProviderIndexEndpoint
 
         $total = \count($posts);
         $pages = (int) ceil($total / $perPage);
-        if ($page > 1 && $page > $pages) {
+        // WordPress refuses a page past the last only when there are posts; with none, any page is an empty list
+        if ($total > 0 && $page > $pages) {
             return WordPressError::response(400, 'rest_post_invalid_page_number', 'The page number requested is larger than the number of pages available.');
         }
 

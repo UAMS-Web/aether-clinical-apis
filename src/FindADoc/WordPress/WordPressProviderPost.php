@@ -6,13 +6,15 @@ namespace UAMSWeb\Aether\ClinicalApis\FindADoc\WordPress;
 
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
-use Illuminate\Contracts\Routing\UrlGenerator;
 use Statamic\Entries\Entry;
+use Statamic\Facades\URL;
 
 /**
  * Builds the post object WordPress's REST API answers for a `provider` post:
  * the core post fields, the taxonomy id lists, `provider_meta` and `_links`,
- * with WordPress's keys and value types.
+ * with WordPress's keys and value types. Every URL in it is made absolute the
+ * way Statamic makes an entry's, so the links, the portraits and the profile
+ * agree on one host.
  *
  * WordPress's term ids, author and featured-media attachment have no Statamic
  * counterpart, so the taxonomy lists are empty, `author` and `featured_media`
@@ -50,12 +52,10 @@ final class WordPressProviderPost
      *
      * @param  WordPressPostId  $postIds  The WordPress id of an entry.
      * @param  WordPressProviderMeta  $meta  Builds `provider_meta`.
-     * @param  UrlGenerator  $urls  Makes the `_links` URLs absolute.
      */
     public function __construct(
         private readonly WordPressPostId $postIds,
         private readonly WordPressProviderMeta $meta,
-        private readonly UrlGenerator $urls,
     ) {}
 
     /**
@@ -105,8 +105,8 @@ final class WordPressProviderPost
         $post['acf'] = [];
         $post['provider_meta'] = $meta;
         $post['_links'] = [
-            'self' => [['href' => $this->urls->to(self::ROUTE.'/'.$id)]],
-            'collection' => [['href' => $this->urls->to(self::ROUTE)]],
+            'self' => [['href' => URL::makeAbsolute('/'.self::ROUTE.'/'.$id)]],
+            'collection' => [['href' => URL::makeAbsolute('/'.self::ROUTE)]],
         ];
 
         return $post;

@@ -193,3 +193,9 @@ it('refuses a route that is not a path of URL segments and route parameters, nam
     'an unclosed parameter' => ['wp-json/provider/{id'],
     'a parameter inside a segment' => ['wp-json/provider-{id}'],
 ]);
+
+it('compares served paths with route parameters blanked, below the prefix or at its own route', function (): void {
+    expect(endpointDefinition(['path' => 'items/{id}'])->servedSignature('api'))->toBe('GET api/v1/my-set/items/{}')
+        ->toBe(endpointDefinition(['route' => 'api/v1/my-set/items/{other}'])->servedSignature('api'))
+        ->and(endpointDefinition(['route' => 'wp-json/x/{id}'])->servedSignature(''))->toBe('GET wp-json/x/{}');
+});

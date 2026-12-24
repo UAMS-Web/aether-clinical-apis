@@ -10,6 +10,7 @@ use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
 use UAMSWeb\Aether\ClinicalApis\ClinicalApiRegistry;
 use UAMSWeb\Aether\ClinicalApis\EndpointDefinition;
+use UAMSWeb\Aether\ClinicalApis\Exceptions\EndpointRegistrationException;
 use UAMSWeb\Aether\ClinicalApis\Http\EndpointDispatcher;
 use UAMSWeb\Aether\ClinicalApis\Http\Middleware\AcceptJson;
 use UAMSWeb\Aether\ClinicalApis\Routing\EndpointRouteMounter;
@@ -185,4 +186,13 @@ it('mounts an endpoint with its own route at that route, outside the prefix', fu
 
     expect(routeUris($router))->toBe(['wp-json/wp/v2/provider/{id}'])
         ->and($router->getRoutes()->getRoutes()[0]->getName())->toBe('clinical-apis.wp.show');
+});
+
+it('refuses to mount two endpoints served at the same path, adding no route', function (): void {
+    [$router, $registry, $container] = mounterFixture();
+    $registry->register(new EndpointDefinition(key: 'a', version: 'v1', set: 'set', path: 'items', action: EchoController::class));
+    $registry->register(new EndpointDefinition(key: 'b', version: 'v2', set: 'set', path: 'items', action: EchoController::class, route: 'api/v1/set/items'));
+
+    expect(fn () => new EndpointRouteMounter($router, $registry, $container)->mount())->toThrow(EndpointRegistrationException::class)
+        ->and(routeUris($router))->toBe([]);
 });

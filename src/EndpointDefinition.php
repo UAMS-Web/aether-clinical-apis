@@ -212,13 +212,28 @@ final readonly class EndpointDefinition
      * definitions Laravel would match alike compare equal.
      *
      * An endpoint with its own route is compared by that route, with a leading
-     * `/` so it never equals a URI below the prefix by accident.
+     * `/` to mark a path that does not sit below the prefix; the registry
+     * compares served paths, which `servedSignature()` gives, so a route equal
+     * to a prefixed URI is still a duplicate.
      *
      * @return string The method, a space and the URI, such as `GET v1/set/items/{}`.
      */
     public function signature(): string
     {
         return $this->method.' '.preg_replace('/\{[^}]*\}/', '{}', $this->route === null ? $this->uri() : '/'.$this->route);
+    }
+
+    /**
+     * The method and the path the endpoint is served at below a prefix, with
+     * every route parameter's name blanked, so two definitions Laravel would
+     * route alike compare equal whether either names its own route.
+     *
+     * @param  string  $prefix  The configured route prefix, without leading or trailing slashes; empty for none.
+     * @return string The method, a space and the served path, such as `GET api/v1/set/items/{}`.
+     */
+    public function servedSignature(string $prefix): string
+    {
+        return $this->method.' '.preg_replace('/\{[^}]*\}/', '{}', $this->servedPath($prefix));
     }
 
     /**
