@@ -104,3 +104,28 @@ it('is current unless deprecated, and keeps a deprecation moment and sunset', fu
 it('refuses a sunset on an endpoint that is not deprecated', function (): void {
     endpointDefinition(['sunset' => new DateTimeImmutable('2027-06-30T00:00:00Z')]);
 })->throws(InvalidArgumentException::class, 'has a sunset date but is not deprecated');
+
+it('watches no collection unless given', function (): void {
+    expect(endpointDefinition()->watches)->toBe([]);
+});
+
+it('keeps each watched collection once, in the order given', function (): void {
+    expect(endpointDefinition(['watches' => ['people', 'clinical_locations', 'people', 'Pages2']])->watches)
+        ->toBe(['people', 'clinical_locations', 'Pages2']);
+});
+
+it('refuses a watched collection that is not a handle, naming it', function (mixed $handle, string $named): void {
+    expect(fn (): EndpointDefinition => endpointDefinition(['watches' => ['people', $handle]]))
+        ->toThrow(InvalidArgumentException::class, "The clinical API endpoint [set.items] watches [{$named}], which is not a collection handle.");
+})->with([
+    'an empty string' => ['', ''],
+    'a path' => ['people/staff', 'people/staff'],
+    'a space' => ['clinical locations', 'clinical locations'],
+    'a hyphen' => ['clinical-specializations', 'clinical-specializations'],
+    'a leading digit' => ['9people', '9people'],
+    'a leading underscore' => ['_people', '_people'],
+    'a double underscore' => ['clinical__locations', 'clinical__locations'],
+    'a trailing underscore' => ['people_', 'people_'],
+    'a number' => [5, 'int'],
+    'null' => [null, 'null'],
+]);

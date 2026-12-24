@@ -2,7 +2,12 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\Event;
+use Statamic\Events\EntryDeleted;
+use Statamic\Events\EntrySaved;
+use Statamic\Events\EntryScheduleReached;
 use Statamic\Facades\Addon;
+use UAMSWeb\Aether\ClinicalApis\Listeners\ClearWatchingEndpointCaches;
 use UAMSWeb\Aether\ClinicalApis\ServiceProvider;
 
 /**
@@ -57,6 +62,10 @@ it('reads the Find a Doc cache time and rate limit from the same environment var
 
     expect($config)->toBe(['version' => 'v1', 'index_cache_ttl' => 45, 'rate_limit_per_minute' => 9]);
 });
+
+it("listens for the entry events that clear a watching endpoint's cache", function (string $event): void {
+    expect(Event::getRawListeners()[$event] ?? [])->toContain(ClearWatchingEndpointCaches::class);
+})->with([EntrySaved::class, EntryDeleted::class, EntryScheduleReached::class]);
 
 it('publishes its config file under the tag the README names', function (): void {
     // Read the paths published under the config tag

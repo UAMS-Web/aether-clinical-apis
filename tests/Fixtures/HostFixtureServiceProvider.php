@@ -52,7 +52,7 @@ final class HostFixtureServiceProvider extends ServiceProvider
         ));
 
         // A cached endpoint and an uncached one that count their handler's calls
-        ClinicalApi::register(new EndpointDefinition(key: 'fixture.cached', version: 'v1', set: 'fixture', path: 'cached/{id}', action: CountingController::class, cacheTtl: 60));
+        ClinicalApi::register(new EndpointDefinition(key: 'fixture.cached', version: 'v1', set: 'fixture', path: 'cached/{id}', action: CountingController::class, cacheTtl: 60, watches: ['fixture_watched']));
         ClinicalApi::register(new EndpointDefinition(key: 'fixture.uncached', version: 'v1', set: 'fixture', path: 'uncached/{id}', action: CountingController::class, cacheTtl: 0));
 
         // The same handler under another version, so the cache keys must differ by version

@@ -138,3 +138,14 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 **Rejected.** Registering from `register()`, which cannot yet know whether the other add-on's provider will load. Testing only for the provider, which would keep the set off for good once that add-on drops its routes but stays installed for its eligibility rules. Testing for a route at the same URI, which depends on that add-on having booted first. A fixed `v1` path with the configured version only in the body, which would need a second version on the definition for no current use.
 
 **Companion.** `UAMS-Web/aether-clinical#307` removes that add-on's copy, and must delete `ProviderIndexController` in the same release that stops registering the routes, or neither add-on serves the paths; until then it serves both. `UAMS-Web/aether-clinical#306` fixes the show there to leave out a scheduled or expired person, as here.
+
+## 2026-12-24: An endpoint's cached responses are cleared by replacing a cache generation in its key (#8)
+
+**Decision.** An endpoint definition takes `watches`, a list of collection handles. Every cache key carries the endpoint's cache generation, a random token kept under `clinical_apis:generation:<key>` with no expiry. A listener on `EntrySaved`, `EntryDeleted` and `EntryScheduleReached` gives a new token to every endpoint watching the entry's collection, and `php artisan clinical-apis:cache-clear [key]` does the same for every endpoint or one. The Find a Doc endpoints watch `people`, `clinical_locations` and `clinical_specializations`.
+
+**Why.** Replacing the token needs only `get` and `forever`, which every Laravel store has, so the file and database stores, which cannot tag, are supported. The responses cached under the old token are never read again, and the cache time stays the upper bound when no event fires. **Accepted cost:** the file and database stores delete an expired item only when its key is read, so the responses a clear leaves behind stay on those stores until the cache is flushed; the wiki reference says so and recommends a scheduled flush or an evicting store. The token is random rather than a counter, and a token the store lost is replaced by a new one rather than by a default, so an eviction or a flush can only clear an endpoint's responses, never bring an older response back. Unpublishing is a save, and `EntryScheduleReached` covers an entry whose date passes, which is the event Statamic's own search index listens for.
+
+**Rejected.** Cache tags, which the file and database stores (Laravel's defaults) do not support. A key index per endpoint (a stored list of the keys to delete), which needs a read-modify-write that two concurrent requests can race, losing a key that then outlives the clear. A counter for the generation, or an empty default before the first clear, either of which a lost token turns back into a value an older response may still be cached under.
+
+**Companion.** None.
+

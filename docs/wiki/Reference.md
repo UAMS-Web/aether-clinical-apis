@@ -36,6 +36,7 @@ A package registers its endpoints from its service provider's `register()` metho
 | `cacheTtl` | seconds, `0` for none | `cache_ttl` | How long the endpoint's data is cached. |
 | `deprecated` | `false`, `true`, or a `DateTimeInterface` | `false` | Marks the endpoint deprecated, from the given moment if there is one. |
 | `sunset` | a `DateTimeInterface`, on a deprecated endpoint only | none | When the endpoint stops answering. |
+| `watches` | a list of collection handles | none | The collections the endpoint reads. Saving, deleting or reaching the scheduled date of an entry in one of them clears the endpoint's cached responses. |
 
 The endpoint is served at `{route_prefix}/{version}/{set}/{path}`, behind the `api` middleware group and a `throttle` limit, ahead of the host's own routes, so a greedy front-end route such as `{entry}/{section}` cannot answer its URL.
 
@@ -96,7 +97,19 @@ A handler that cannot answer returns an error from `UAMSWeb\Aether\ClinicalApis\
 
 A handler may also throw, as with `abort(404, 'Provider not found.')`. Every endpoint request is answered as JSON whatever its `Accept` header, so a thrown error and a throttled request (429) also answer `{"message": "..."}`, never an HTML page.
 
-**Caching.** With a cache time above zero, the data is kept in the application's default cache under a key built from the set, the version, the endpoint's key and the request's route parameters, so each of those is cached separately. A repeat request within the cache time does not call the handler, and the response carries `Cache-Control: max-age=<seconds>, public`. With a cache time of `0` the handler answers every request. An error response or a thrown exception is never cached. Clearing the cache when content changes is not handled yet.
+**Caching.** With a cache time above zero, the data is kept in the application's default cache under a key built from the set, the version, the endpoint's key and the request's route parameters, so each of those is cached separately. A repeat request within the cache time does not call the handler, and the response carries `Cache-Control: max-age=<seconds>, public`. With a cache time of `0` the handler answers every request. An error response or a thrown exception is never cached.
+
+**Clearing the cache.** Each endpoint's key also carries a cache generation, a random token kept in the same store with `forever` (ten years on the database store) and made the first time the endpoint is asked for. Clearing an endpoint gives it a new token, and so does the store losing the token, so the next request calls the handler and the responses cached before are never read again. This needs only `get` and `forever` from the store, so it works with every Laravel cache store, the file and database stores included, which cannot tag.
+
+**What happens to the responses a clear leaves behind depends on the store.** Redis and Memcached evict them at their cache time. The file and database stores delete an expired item only when its key is read, and a cleared response's key never is, so each clear leaves one file or row per cached request until the cache is flushed (`php artisan cache:clear`). On those stores, schedule a flush or use an evicting store where entries change often.
+
+An endpoint is cleared:
+
+- when an entry in a collection it `watches` is saved (publishing and unpublishing are saves), deleted, or reaches its scheduled date (`EntryScheduleReached`, fired by Statamic's scheduled task);
+- by `php artisan clinical-apis:cache-clear`, which clears every registered endpoint, for a deploy;
+- by `php artisan clinical-apis:cache-clear <key>`, which clears the one endpoint registered under the key and exits `1`, naming it, when none is.
+
+A change that fires no event (a file edited on disk, an entry whose date passes while Statamic's schedule is not running) is still bounded by the cache time. A CDN or reverse proxy keeps its own copy for the `max-age` the response carries; clearing it is not handled here.
 
 **Deprecation.** A deprecated endpoint keeps answering, with a `Deprecation` header: `@<Unix time>` when `deprecated` is a moment (RFC 9745), `true` when it is only `true`. A `sunset` adds a `Sunset` header with that time as an HTTP date (RFC 8594). Error responses the handler returns carry the headers too; an error it throws does not.
 
@@ -110,6 +123,8 @@ The add-on ships one endpoint set, the provider endpoints the UAMS Health app re
 | `GET /api/v1/find-a-doc/providers/{provider}` | `find-a-doc.providers.show` | One such provider by entry id, or a 404 with `{"message": "Provider not found or not available."}`. |
 
 A provider is a published `people` entry, not marked "Editors Only", that passes the eligibility rules of `uams-web/aether-clinical` and is searchable by `uams-web/aether-people`'s rules. The payload names every field it emits, so the NPI, email, telephone, worker identifiers and gender never appear.
+
+Both endpoints watch `people`, `clinical_locations` and `clinical_specializations`, the collections a provider's payload and eligibility read, so a change to an entry in any of them clears the cached index (see *Clearing the cache* above).
 
 **While `uams-web/aether-clinical` serves them.** That add-on serves the same two paths itself, and while its provider is loaded and it still ships its Find a Doc controllers, this add-on registers neither endpoint, so each path keeps one route. Once a release of it removes them, this add-on's endpoints answer at the same paths with the same JSON, with no change here.
 

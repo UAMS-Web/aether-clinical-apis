@@ -3,20 +3,14 @@
 declare(strict_types=1);
 
 use Carbon\Carbon;
-use Illuminate\Config\Repository;
-use Illuminate\Routing\Route;
-use Illuminate\Support\Facades\Cache;
 use Statamic\Entries\Entry as EntryInstance;
 use Statamic\Facades\Collection as CollectionFacade;
 use Statamic\Facades\Entry;
-use Statamic\Facades\Stache;
-use UAMSWeb\Aether\ClinicalApis\ClinicalApiRegistry;
 use UAMSWeb\Aether\ClinicalApis\FindADoc\FindADocEndpoints;
 use UAMSWeb\Aether\ClinicalApis\FindADoc\FindADocProviderRepository;
 use UAMSWeb\Aether\ClinicalApis\FindADoc\ProviderIndexEndpoint;
 use UAMSWeb\Aether\ClinicalApis\FindADoc\ProviderPayloadTransformer;
 use UAMSWeb\Aether\ClinicalApis\FindADoc\ProviderShowEndpoint;
-use UAMSWeb\Aether\ClinicalApis\Http\EndpointCacheKey;
 use UAMSWeb\Aether\ClinicalApis\ServiceProvider;
 
 covers(
@@ -40,179 +34,12 @@ covers(
  * @command vendor/bin/pest tests/Integration/FindADoc/FindADocApiTest.php
  */
 beforeEach(function (): void {
-    Cache::flush();
-
-    // Save the entries under a directory of this test's own, so no worker reads another's
-    $directory = fadApiStacheDirectory(fresh: true);
-    Stache::stores()->each(fn ($store) => $store->directory($directory.'/'.$store->key()));
-
-    // Judge eligibility by the rules `uams-web/aether-clinical` ships, which its provider merges in a host
-    config()->set('clinical_provider_profile', require dirname(__DIR__, 3).'/vendor/uams-web/aether-clinical/config/clinical_provider_profile.php');
-
-    $people = CollectionFacade::make('people');
-    $people->title('People');
-    $people->save();
-
-    // A structured collection since UAMS-Web/uams-statamic-archive#2596; people store its entry ids
-    $specializations = CollectionFacade::make('clinical_specializations');
-    $specializations->title('Clinical Specializations');
-    $specializations->sites(['default']);
-    $specializations->structureContents(['root' => false]);
-    $specializations->save();
+    fadApiSetUp();
 });
 
 afterEach(function (): void {
-    app('files')->deleteDirectory(fadApiStacheDirectory());
+    fadApiTearDown();
 });
-
-/**
- * The directory this test saves entries under, made new when asked.
- */
-function fadApiStacheDirectory(bool $fresh = false): string
-{
-    static $directory = '';
-
-    if ($fresh || $directory === '') {
-        $directory = sys_get_temp_dir().'/fad-api-'.uniqid('', true);
-    }
-
-    return $directory;
-}
-
-/**
- * Persist a `clinical_specializations` entry and return its id.
- */
-function fadApiSpecialization(string $slug, string $title, ?string $id = null): string
-{
-    $entry = new EntryInstance;
-    $entry->collection('clinical_specializations');
-    $entry->locale('default');
-    $entry->slug($slug);
-    $entry->published(true);
-    $entry->data(['title' => $title]);
-
-    if ($id !== null) {
-        $entry->id($id);
-    }
-
-    $entry->saveQuietly();
-
-    return mustBeString($entry->id(), 'the specialization id');
-}
-
-/**
- * The id of a published practice location, which every eligible person links to.
- */
-function fadApiLocationId(): string
-{
-    if (CollectionFacade::find('clinical_locations') === null) {
-        $collection = CollectionFacade::make('clinical_locations');
-        $collection->title('Clinical Locations');
-        $collection->save();
-    }
-
-    $location = new EntryInstance;
-    $location->collection('clinical_locations');
-    $location->id('loc-published');
-    $location->slug('eligibility-published-location');
-    $location->published(true);
-    $location->data(['title' => 'Eligibility Published Location']);
-    $location->saveQuietly();
-
-    return 'loc-published';
-}
-
-/**
- * The people fields where every clinical provider eligibility base rule passes.
- *
- * @return array<string, mixed>
- */
-function fadApiBaseFields(): array
-{
-    return [
-        'uams_worker_query' => true,
-        'uams_worker_subtype' => 'employee',
-        'uams_employee_subtype' => 'regular',
-        'trainee_type' => 'none',
-        'clinical_role_query' => true,
-        'direct_patient_care_query' => true,
-        'clinical_locations' => [fadApiLocationId()],
-    ];
-}
-
-/**
- * Persist a people entry that is eligible by default, with a structured name.
- *
- * @param  array<string, mixed>  $fields  Overrides and extra fields.
- */
-function fadApiPerson(string $id, string $slug, string $first, string $last, array $fields = []): EntryInstance
-{
-    $entry = new EntryInstance;
-    $entry->collection('people');
-    $entry->id($id);
-    $entry->slug($slug);
-    $entry->published(true);
-    $entry->data([
-        ...fadApiBaseFields(),
-        'title' => $first.' '.$last,
-        'credentials' => ['md'],
-        'person_name' => [
-            'first_name' => ['text' => $first, 'phonetic_text' => ''],
-            'no_middle_name' => true,
-            'middle_name' => ['text' => '', 'phonetic_text' => ''],
-            'no_nickname' => true,
-            'nickname' => ['text' => '', 'phonetic_text' => ''],
-            'last_name' => ['text' => $last, 'phonetic_text' => ''],
-            'no_generational_suffix' => true,
-            'generational_suffix' => null,
-            'display_format' => null,
-        ],
-        ...$fields,
-    ]);
-    $entry->saveQuietly();
-
-    return $entry;
-}
-
-/**
- * The standard cast: an eligible provider carrying private and clinical fields, an ineligible
- * resident, and an actively separated (not searchable) provider.
- */
-function fadApiCast(): void
-{
-    fadApiPerson('prov-mccoy', 'leonard-mccoy', 'Leonard', 'McCoy', [
-        'clinical_specializations' => [fadApiSpecialization('cardiology', 'Cardiology', 'spec-cardiology')],
-        'service_line' => ['heart'],
-        'pronouns' => 'he-him',
-        'accepting_patients_query' => true,
-        'referral_required' => false,
-        'portrait' => 'portraits/mccoy-3x4.jpg',
-        'portrait_wide' => 'portraits/mccoy-16x9.jpg',
-        // Private fields that must never leave the API
-        'npi' => '1234567890',
-        'epic_ser_id' => 'EPIC-42',
-        'uams_workday_id' => ['workday_universal_id' => 'WD-7'],
-        'email' => 'mccoy@uams.edu',
-        'telephone' => '501-555-0100',
-        'gender' => 'Male',
-    ]);
-
-    fadApiPerson('prov-chekov', 'pavel-chekov', 'Pavel', 'Chekov', ['trainee_type' => 'resident']);
-
-    fadApiPerson('prov-sulu', 'hikaru-sulu', 'Hikaru', 'Sulu', [
-        'clinical_separated_query' => true,
-        'separated_start_date' => Carbon::yesterday()->toDateString(),
-        'separated_end_date' => Carbon::tomorrow()->toDateString(),
-    ]);
-}
-
-/**
- * The response body of a GET, as the bytes the app receives.
- */
-function fadApiBody(string $uri): string
-{
-    return mustBeString(test()->getJson($uri)->assertOk()->getContent(), 'the response body');
-}
 
 it('lists only eligible, searchable providers, versioned', function (): void {
     fadApiCast();
@@ -227,14 +54,14 @@ it('serves the index and show payloads byte for byte as the golden fixtures', fu
     fadApiCast();
     $fixtures = dirname(__DIR__, 2).'/Fixtures/FindADoc';
 
-    expect(fadApiBody('/api/v1/find-a-doc/providers'))->toBe(trim((string) file_get_contents($fixtures.'/index.json')))
-        ->and(fadApiBody('/api/v1/find-a-doc/providers/prov-mccoy'))->toBe(trim((string) file_get_contents($fixtures.'/show.json')));
+    expect(fadApiBody($this, '/api/v1/find-a-doc/providers'))->toBe(trim((string) file_get_contents($fixtures.'/index.json')))
+        ->and(fadApiBody($this, '/api/v1/find-a-doc/providers/prov-mccoy'))->toBe(trim((string) file_get_contents($fixtures.'/show.json')));
 });
 
 it('emits exactly the allow-listed keys and none of the private fields', function (): void {
     fadApiCast();
 
-    $body = fadApiBody('/api/v1/find-a-doc/providers');
+    $body = fadApiBody($this, '/api/v1/find-a-doc/providers');
     $data = mustBeArray(json_decode($body, true, flags: JSON_THROW_ON_ERROR), 'the body');
     $provider = mustBeArray(mustBeArray($data['data'] ?? null, 'data')[0] ?? null, 'the first provider');
 
@@ -390,7 +217,7 @@ it('keeps `specialties` as the slugs in stored order, dropping an id that is not
         ],
     ]);
 
-    $body = fadApiBody('/api/v1/find-a-doc/providers/prov-scott');
+    $body = fadApiBody($this, '/api/v1/find-a-doc/providers/prov-scott');
 
     expect($body)->toContain('"specialties":["thoracic-surgeon","congenital-heart-surgeon"]');
 });
@@ -455,116 +282,4 @@ it('coerces a stored boolean string to a strict bool and a single string to a li
 
     expect($payload['appointments'])->toBe(['accepting_new_patients' => true, 'referral_required' => true])
         ->and($payload['service_line'])->toBe(['heart']);
-});
-
-/**
- * The cache key the registry stores the provider index under.
- */
-function fadApiIndexCacheKey(): string
-{
-    $definition = app(ClinicalApiRegistry::class)->find('find-a-doc.providers.index') ?? throw new RuntimeException('The index is not registered.');
-
-    return EndpointCacheKey::for($definition, []);
-}
-
-it('caches the index for the configured time', function (): void {
-    fadApiCast();
-    $first = fadApiBody('/api/v1/find-a-doc/providers');
-    fadApiPerson('prov-kirk', 'james-kirk', 'James', 'Kirk');
-
-    expect(fadApiBody('/api/v1/find-a-doc/providers'))->toBe($first)
-        ->and(Cache::has(fadApiIndexCacheKey()))->toBeTrue();
-
-    Cache::flush();
-
-    expect(fadApiBody('/api/v1/find-a-doc/providers'))->not->toBe($first);
-});
-
-it('keeps the cached index for 300 seconds by default, and no longer', function (): void {
-    fadApiCast();
-    $start = Carbon::parse('2026-03-02 09:00:00');
-    Carbon::setTestNow($start);
-
-    $this->getJson('/api/v1/find-a-doc/providers')->assertOk();
-    $kept = [];
-    foreach ([299, 300] as $elapsed) {
-        Carbon::setTestNow($start->copy()->addSeconds($elapsed));
-        $kept[] = Cache::has(fadApiIndexCacheKey());
-    }
-
-    Carbon::setTestNow();
-
-    expect($kept)->toBe([true, false]);
-});
-
-it('does not cache the show', function (): void {
-    fadApiCast();
-
-    $show = app(ClinicalApiRegistry::class)->find('find-a-doc.providers.show') ?? throw new RuntimeException('The show is not registered.');
-    $first = fadApiBody('/api/v1/find-a-doc/providers/prov-mccoy');
-
-    // A change to the provider shows at once
-    fadApiPerson('prov-mccoy', 'leonard-mccoy', 'Leonard', 'McCoy', ['pronouns' => 'they-them']);
-
-    expect(Cache::has(EndpointCacheKey::for($show, ['provider' => 'prov-mccoy'])))->toBeFalse()
-        ->and(fadApiBody('/api/v1/find-a-doc/providers/prov-mccoy'))->not->toBe($first)->toContain('"pronouns":"they-them"');
-});
-
-it('reads the version, cache time and rate limit from the configuration', function (array $configured, string $version, int $ttl, int $rateLimit): void {
-    [$index, $show] = FindADocEndpoints::definitions(new Repository(['find_a_doc_api' => $configured]));
-
-    expect([$index->version, $index->cacheTtl, $index->throttlePerMinute])->toBe([$version, $ttl, $rateLimit])
-        ->and([$show->version, $show->cacheTtl, $show->throttlePerMinute])->toBe([$version, 0, $rateLimit])
-        ->and([$index->uri(), $show->uri()])->toBe(["{$version}/find-a-doc/providers", "{$version}/find-a-doc/providers/{provider}"]);
-})->with([
-    'the shipped defaults' => [require dirname(__DIR__, 3).'/config/find_a_doc_api.php', 'v1', 300, 60],
-    'set values' => [['version' => 'v2', 'index_cache_ttl' => 60, 'rate_limit_per_minute' => 5], 'v2', 60, 5],
-    'one second' => [['index_cache_ttl' => 1], 'v1', 1, 60],
-    'a cache time of zero' => [['index_cache_ttl' => 0], 'v1', 0, 60],
-    'a negative cache time' => [['index_cache_ttl' => -5], 'v1', 0, 60],
-    'nothing configured' => [[], 'v1', 300, 60],
-    'values of the wrong type' => [['version' => ['v9'], 'index_cache_ttl' => 'soon', 'rate_limit_per_minute' => '5'], 'v1', 300, 60],
-    'a rate limit of zero, as an empty environment variable gives' => [['rate_limit_per_minute' => 0], 'v1', 300, 60],
-    'a negative rate limit' => [['rate_limit_per_minute' => -3], 'v1', 300, 60],
-    'a rate limit of one' => [['rate_limit_per_minute' => 1], 'v1', 300, 1],
-    'an empty version' => [['version' => ''], 'v1', 300, 60],
-    'a version that is not one URL segment' => [['version' => 'v 1/x'], 'v1', 300, 60],
-]);
-
-it('registers the two GET routes in the api group, throttled, ahead of the catch-all', function (): void {
-    $routes = collect(app('router')->getRoutes()->getRoutes())
-        ->filter(fn (Route $route): bool => str_contains($route->uri(), 'find-a-doc'));
-
-    expect($routes->map(fn (Route $route): string => $route->uri())->sort()->values()->all())
-        ->toBe(['api/v1/find-a-doc/providers', 'api/v1/find-a-doc/providers/{provider}']);
-
-    $routes->each(function (Route $route): void {
-        expect($route->methods())->toBe(['GET', 'HEAD'])
-            ->and($route->gatherMiddleware())->toContain('api')->toContain('throttle:60,1');
-    });
-
-    // The request reaches the controller: JSON from the API, not a page from the catch-all
-    $response = $this->getJson('/api/v1/find-a-doc/providers')->assertOk();
-    expect($response->headers->get('Content-Type'))->toContain('application/json')
-        ->and($this->getJson('/api/v1/find-a-doc/providers/nope')->assertNotFound()->json('message'))->toBe('Provider not found or not available.');
-});
-
-it('serves no write verb on the provider endpoints', function (): void {
-    // The routes are GET only, so a write finds no route and the front end answers 404
-    foreach (['postJson', 'putJson', 'patchJson', 'deleteJson'] as $method) {
-        $this->{$method}('/api/v1/find-a-doc/providers')->assertNotFound();
-    }
-});
-
-it('throttles at the configured requests per minute and reports it in the headers', function (): void {
-    $first = $this->getJson('/api/v1/find-a-doc/providers')->assertOk();
-
-    expect($first->headers->get('X-RateLimit-Limit'))->toBe('60')
-        ->and($first->headers->get('X-RateLimit-Remaining'))->toBe('59');
-
-    for ($i = 0; $i < 59; $i++) {
-        $this->getJson('/api/v1/find-a-doc/providers')->assertOk();
-    }
-
-    $this->getJson('/api/v1/find-a-doc/providers')->assertStatus(429);
 });
