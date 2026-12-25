@@ -58,6 +58,7 @@ final class WordPressProviderEndpoints
                 watches: FindADocEndpoints::WATCHES,
                 envelope: false,
                 route: WordPressProviderPost::ROUTE,
+                watchesTaxonomies: FindADocEndpoints::WATCHES_TAXONOMIES,
             ),
             new EndpointDefinition(
                 key: self::SHOW,
@@ -71,6 +72,7 @@ final class WordPressProviderEndpoints
                 watches: FindADocEndpoints::WATCHES,
                 envelope: false,
                 route: WordPressProviderPost::ROUTE.'/{id}',
+                watchesTaxonomies: FindADocEndpoints::WATCHES_TAXONOMIES,
             ),
         ];
     }

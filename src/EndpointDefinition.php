@@ -36,6 +36,13 @@ final readonly class EndpointDefinition
     public array $watches;
 
     /**
+     * The handles of the taxonomies the endpoint reads terms from, each once, in the order given.
+     *
+     * @var list<string>
+     */
+    public array $watchesTaxonomies;
+
+    /**
      * The keys the endpoint's payload may hold, as a tree: a key maps to null
      * when its value is a scalar or a list of scalars, and to its own tree when
      * its value is an object or a list of objects. Null when not declared.
@@ -67,6 +74,7 @@ final readonly class EndpointDefinition
      * @param  ?array<array-key, mixed>  $allowedKeys  The keys the payload may hold, for the contract tests: `'name'` for a scalar or a list of scalars, `'name' => [...]` for an object or a list of objects with those keys; null when not declared.
      * @param  bool  $envelope  Whether the response wraps the data as `{"version": ..., "data": ...}`; false answers the data as it is.
      * @param  ?string  $route  The whole path to serve the endpoint at, such as `wp-json/wp/v2/provider`, in place of the prefix, version, set and path; null to serve it at those.
+     * @param  array<array-key, mixed>  $watchesTaxonomies  The handles of the taxonomies the endpoint reads terms from; saving or deleting one of their terms clears its cached responses.
      *
      * @throws InvalidArgumentException When a segment, the action, the throttle, the cache time, a watched handle, the allowed keys or the route are not usable, or a sunset is set on an endpoint that is not deprecated.
      */
@@ -86,6 +94,7 @@ final readonly class EndpointDefinition
         ?array $allowedKeys = null,
         public bool $envelope = true,
         ?string $route = null,
+        array $watchesTaxonomies = [],
     ) {
         // Refuse a key that cannot name a route
         if (trim($key) === '') {
@@ -118,13 +127,47 @@ final readonly class EndpointDefinition
             throw new InvalidArgumentException("The clinical API endpoint [{$key}] has a sunset date but is not deprecated; deprecate it too.");
         }
 
-        // Refuse a watched collection that is not a handle by Statamic's own rule, and keep each handle once
+        // Refuse a watched collection or taxonomy that is not a handle by Statamic's own rule, and keep each handle once
+        $handles = self::handles($key, $watches, 'collection');
+        $taxonomies = self::handles($key, $watchesTaxonomies, 'taxonomy');
+
+        // Refuse a route that is not a path of segments and route parameters
+        $route = $route === null ? null : trim($route, '/');
+        if ($route !== null && preg_match('#^(?:[A-Za-z0-9._-]+|\{[A-Za-z_][A-Za-z0-9_]*\})(?:/(?:[A-Za-z0-9._-]+|\{[A-Za-z_][A-Za-z0-9_]*\}))*$#', $route) !== 1) {
+            throw new InvalidArgumentException("The clinical API endpoint [{$key}] has the route [{$route}], which is not a path of URL segments and route parameters.");
+        }
+
+        // Normalize the method, the path, the route and the watched collections and taxonomies
+        $this->route = $route;
+        $this->method = strtoupper($method);
+        $this->path = trim($path, '/');
+        $this->watches = $handles;
+        $this->watchesTaxonomies = $taxonomies;
+        $this->allowedKeys = $allowedKeys === null ? null : self::allowedKeyTree($key, $allowedKeys, '');
+    }
+
+    /**
+     * The watched handles of one kind, each once, refusing one that is not a handle by Statamic's own rule.
+     *
+     * Collections and taxonomies share the rule: a letter, then letters and
+     * digits with single underscores between them.
+     *
+     * @param  string  $key  The endpoint's key, for the message.
+     * @param  array<array-key, mixed>  $values  The handles given.
+     * @param  string  $kind  What the handles name, `collection` or `taxonomy`, for the message.
+     * @return list<string> The handles, in the order given.
+     *
+     * @throws InvalidArgumentException When a value is not a handle.
+     */
+    private static function handles(string $key, array $values, string $kind): array
+    {
         $handles = [];
-        foreach ($watches as $handle) {
+        foreach ($values as $handle) {
             if (! \is_string($handle) || preg_match('/^[a-zA-Z][a-zA-Z0-9]*(?:_?[a-zA-Z0-9])*$/', $handle) !== 1) {
                 $named = \is_string($handle) ? $handle : get_debug_type($handle);
+                $verb = $kind === 'collection' ? 'watches' : 'watches the taxonomy';
 
-                throw new InvalidArgumentException("The clinical API endpoint [{$key}] watches [{$named}], which is not a collection handle.");
+                throw new InvalidArgumentException("The clinical API endpoint [{$key}] {$verb} [{$named}], which is not a {$kind} handle.");
             }
 
             // A handle starts with a letter, so it is never a numeric string and a loose comparison matches exactly
@@ -135,18 +178,7 @@ final readonly class EndpointDefinition
             }
         }
 
-        // Refuse a route that is not a path of segments and route parameters
-        $route = $route === null ? null : trim($route, '/');
-        if ($route !== null && preg_match('#^(?:[A-Za-z0-9._-]+|\{[A-Za-z_][A-Za-z0-9_]*\})(?:/(?:[A-Za-z0-9._-]+|\{[A-Za-z_][A-Za-z0-9_]*\}))*$#', $route) !== 1) {
-            throw new InvalidArgumentException("The clinical API endpoint [{$key}] has the route [{$route}], which is not a path of URL segments and route parameters.");
-        }
-
-        // Normalize the method, the path, the route and the watched collections
-        $this->route = $route;
-        $this->method = strtoupper($method);
-        $this->path = trim($path, '/');
-        $this->watches = $handles;
-        $this->allowedKeys = $allowedKeys === null ? null : self::allowedKeyTree($key, $allowedKeys, '');
+        return $handles;
     }
 
     /**

@@ -25,9 +25,9 @@ The clinical API endpoint [clinics.locations.index] GET v2/clinics/locations reu
 
 ## An endpoint answers data that has since changed
 
-**Cause:** the payload is cached for the endpoint's cache time, and the change fired no event that clears it: the entry is in a collection the endpoint does not `watch`, a file was edited on disk, or a scheduled date passed while Statamic's scheduled task was not running.
+**Cause:** the payload is cached for the endpoint's cache time, and the change fired no event that clears it: the entry is in a collection the endpoint does not `watch`, the term is in a taxonomy it does not watch, a file was edited on disk, or a scheduled date passed while Statamic's scheduled task was not running.
 
-**Fix:** add every collection the handler reads to `watches`. To clear by hand, run `php artisan clinical-apis:cache-clear <key>`, or without a key to clear every endpoint. A CDN in front of the site keeps its own copy for the response's `max-age`.
+**Fix:** add every collection the handler reads to `watches`, and every taxonomy whose terms it reads to `watchesTaxonomies`. To clear by hand, run `php artisan clinical-apis:cache-clear <key>`, or without a key to clear every endpoint. A CDN in front of the site keeps its own copy for the response's `max-age`.
 
 ## Fixed
 

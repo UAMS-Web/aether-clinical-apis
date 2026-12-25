@@ -105,10 +105,12 @@ it('prints each endpoint once as JSON, with the definition and the configured de
             'deprecated_at' => null,
             'sunset' => null,
             'watches' => [],
+            'watches_taxonomies' => [],
             'description' => 'Echoes its id.',
         ])
         ->and([$byKey['fixture.defaults']['cache_ttl'], $byKey['fixture.defaults']['throttle_per_minute']])->toBe([config('clinical_apis.cache_ttl'), config('clinical_apis.rate_limit_per_minute')])
         ->and($byKey['fixture.cached']['watches'])->toBe(['fixture_watched'])
+        ->and($byKey['fixture.cached']['watches_taxonomies'])->toBe(['fixture_terms'])
         ->and([$byKey['fixture.retiring']['deprecated'], $byKey['fixture.retiring']['deprecated_at'], $byKey['fixture.retiring']['sunset']])->toBe([true, '2026-12-01T00:00:00+00:00', '2027-06-30T18:00:00-05:00'])
         ->and([$byKey['fixture.deprecated']['deprecated'], $byKey['fixture.deprecated']['deprecated_at'], $byKey['fixture.deprecated']['sunset']])->toBe([true, null, null]);
 });

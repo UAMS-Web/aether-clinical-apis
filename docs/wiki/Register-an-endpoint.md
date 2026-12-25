@@ -89,7 +89,7 @@ List the provider in the host's `bootstrap/providers.php` if it is a new one. `p
 
 **The envelope.** Every endpoint answers `{"version": ..., "data": ...}`, with the definition's version and the handler's payload; an error answers `{"message": ...}` with its status. Neither is configurable, so every endpoint reads the same to the app.
 
-**Caching and watched collections.** `cacheTtl: 600` keeps the payload for ten minutes, and the response says so with `Cache-Control: max-age=600, public`. `watches` names the collections the handler reads: saving, deleting or reaching the scheduled date of an entry in `clinic_locations` clears the cached payload, so the next request reads the change. Watch every collection the payload reads, including ones it only follows a relationship into. Left out, `cacheTtl` and the throttle take the add-on's defaults (`cache_ttl` and `rate_limit_per_minute`).
+**Caching and watched collections.** `cacheTtl: 600` keeps the payload for ten minutes, and the response says so with `Cache-Control: max-age=600, public`. `watches` names the collections the handler reads: saving, deleting or reaching the scheduled date of an entry in `clinic_locations` clears the cached payload, so the next request reads the change. Watch every collection the payload reads, including ones it only follows a relationship into, and name in `watchesTaxonomies` each taxonomy whose terms it reads. Left out, `cacheTtl` and the throttle take the add-on's defaults (`cache_ttl` and `rate_limit_per_minute`).
 
 ## 3. Pin the payload with a contract test
 

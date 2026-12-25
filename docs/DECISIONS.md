@@ -266,6 +266,14 @@ Excluded, because no public page shows them:
 
 **Left out.** The portrait as a URL. `portrait.*` stays the stored asset paths: which rendition and size the app wants, and on which host, is the app team's call, and no app reads `v1` yet.
 
-**Accepted gap.** A taxonomy term the payload names (a board, an association, a portal, a language) is not watched, since a watch names a collection, so a renamed term reaches the cached index only when it expires (`index_cache_ttl`, 300 seconds by default). The WordPress set has had the same gap since #44.
+**Accepted gap, closed by #57.** A taxonomy term the payload names (a board, an association, a portal) was not watched, since a watch named a collection, so a renamed term reached the cached index only when it expired (`index_cache_ttl`, 300 seconds by default). The WordPress set had the same gap since #44. A language is not a term: its name comes from a code list, so it needs no watch.
 
 **Rejected.** Answering `v1` in the WordPress set's display strings: the app would parse joined lists back apart, and a title change would silently change a key's meaning. Keeping a second set of readers in the transformer: the two payloads would drift the first time one reader is fixed.
+
+## 2026-12-25: An endpoint watches taxonomies as well as collections; the provider endpoints watch the terms they name (#57)
+
+**Decision.** `EndpointDefinition` takes `watchesTaxonomies`, a list of taxonomy handles held to the same rule as `watches`. A new listener, `ClearTermWatchingEndpointCaches`, clears every endpoint watching a term's taxonomy on `TermSaved` and `TermDeleted`. A localized term saves and deletes through its term, so those two events cover every site. Both provider sets watch `certifications`, `membership_organizations`, `portals`, `specialties`, `education_organizations`, `credentials` and `residency_years`, the taxonomies whose term titles either payload names. `clinical-apis:list --json` prints them as `watches_taxonomies`.
+
+**Why.** #52's accepted gap: a renamed board, association or portal stayed in the cached index until it expired.
+
+**Rejected.** Widening `watches` to take `taxonomy::handle` strings: one list would mean two kinds of handle, and an existing caller's validation message would change. Clearing every endpoint on any term save: an endpoint that reads no terms would lose its cache on every taxonomy edit.

@@ -130,6 +130,27 @@ it('refuses a watched collection that is not a handle, naming it', function (mix
     'null' => [null, 'null'],
 ]);
 
+it('watches no taxonomy unless given', function (): void {
+    expect(endpointDefinition()->watchesTaxonomies)->toBe([]);
+});
+
+it('keeps each watched taxonomy once, in the order given, apart from the watched collections', function (): void {
+    $definition = endpointDefinition(['watches' => ['people'], 'watchesTaxonomies' => ['certifications', 'portals', 'certifications', 'Tags2']]);
+
+    expect($definition->watchesTaxonomies)->toBe(['certifications', 'portals', 'Tags2'])
+        ->and($definition->watches)->toBe(['people']);
+});
+
+it('refuses a watched taxonomy that is not a handle, naming it', function (mixed $handle, string $named): void {
+    expect(fn (): EndpointDefinition => endpointDefinition(['watchesTaxonomies' => ['portals', $handle]]))
+        ->toThrow(InvalidArgumentException::class, "The clinical API endpoint [set.items] watches the taxonomy [{$named}], which is not a taxonomy handle.");
+})->with([
+    'an empty string' => ['', ''],
+    'a hyphen' => ['membership-organizations', 'membership-organizations'],
+    'a leading digit' => ['9portals', '9portals'],
+    'a number' => [5, 'int'],
+]);
+
 it('declares no allowed keys unless given', function (): void {
     expect(endpointDefinition()->allowedKeys)->toBeNull();
 });
