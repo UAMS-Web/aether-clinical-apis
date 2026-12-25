@@ -257,3 +257,15 @@ Excluded, because no public page shows them:
 **Rejected.** Adding every public field to `v1` in this change: each needs its own mapping and tests, and none is read by the app from `v1` yet; #52 carries them. Matching any key that contains a denied name, which would deny unrelated keys such as `emails_sent`.
 
 **Companion.** None. The app reads the WordPress-shaped set, which already carries both fields.
+
+## 2026-12-25: `v1` serves the public profile fields, read as the WordPress-shaped set reads them (#52)
+
+**Decision.** The `v1` provider payload adds every public field #45's inventory listed as missing from `v1`, except the portrait URL. Each is an added key, so `v1` keeps its number (#11). Added: `languages`, `patient_types`, `appointments.eligible`, `appointments.second_opinion`, `appointments.primary_care`, `portal`, `biography.*`, `clinical_focus`, `media.*`, `education`, `boards`, `associations`, `academic.appointments` (the faculty appointments, which carry the academic title), `academic.leadership_roles`, `research.*`, `locations`, `expertise`, `conditions`, `treatments` and `regions`. The readers move out of `WordPressProviderMeta` into `ProviderProfileValues`, which both sets call, so the two payloads read each field one way; each set only shapes the result. The endpoints also watch the collections the new fields name: `clinical_conditions`, `clinical_expertise`, `clinical_services`, `patient_types`, `departments` and `service_lines`.
+
+**Shapes.** `v1` answers structured values where the WordPress set answers display strings: a language is `{code, name}`, a linked entry is `{id, slug, title, url}`, an education row keeps its set handle as `type`, a role is `{department, title}`. An empty value is `null` and an empty list `[]`, as for the fields before. `appointments.eligible` is `false` for a resident whatever is stored, as the WordPress set and the public profile have it. `regions` reads the value `uams-web/aether-clinical` computes and never stores, and flattens the two shapes a location's region is stored in.
+
+**Left out.** The portrait as a URL. `portrait.*` stays the stored asset paths: which rendition and size the app wants, and on which host, is the app team's call, and no app reads `v1` yet.
+
+**Accepted gap.** A taxonomy term the payload names (a board, an association, a portal, a language) is not watched, since a watch names a collection, so a renamed term reaches the cached index only when it expires (`index_cache_ttl`, 300 seconds by default). The WordPress set has had the same gap since #44.
+
+**Rejected.** Answering `v1` in the WordPress set's display strings: the app would parse joined lists back apart, and a title change would silently change a key's meaning. Keeping a second set of readers in the transformer: the two payloads would drift the first time one reader is fixed.

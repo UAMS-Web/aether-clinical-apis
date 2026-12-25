@@ -52,7 +52,7 @@ it('lists every field of the provider payload, in the order the payload answers 
     $data = $this->getJson('/api/v1/find-a-doc/providers/p1')->assertOk()->json('data');
 
     expect(is_array($data))->toBeTrue()
-        ->and(providerPageFields())->toHaveCount(19)
+        ->and(providerPageFields())->toHaveCount(46)
         ->toBe(providerPayloadFields(is_array($data) ? $data : []));
 });
 

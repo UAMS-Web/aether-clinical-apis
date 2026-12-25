@@ -33,11 +33,24 @@ final class FindADocEndpoints
 
     /**
      * The collections a provider's payload and eligibility read: the person, the
-     * locations that make them eligible, and the specializations named in it.
+     * locations that make them eligible, the specializations named in it, and
+     * the entries whose titles the profile fields name (#52). The taxonomy
+     * terms the payload reads are not watched, since a watch names a
+     * collection; a renamed term shows when the cached index expires.
      *
      * @var list<string>
      */
-    public const array WATCHES = ['people', 'clinical_locations', 'clinical_specializations'];
+    public const array WATCHES = [
+        'people',
+        'clinical_locations',
+        'clinical_specializations',
+        'clinical_conditions',
+        'clinical_expertise',
+        'clinical_services',
+        'patient_types',
+        'departments',
+        'service_lines',
+    ];
 
     /**
      * The provider of `uams-web/aether-clinical`, which served these routes itself.
