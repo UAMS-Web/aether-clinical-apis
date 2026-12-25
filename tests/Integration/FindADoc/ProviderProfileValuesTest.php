@@ -46,3 +46,15 @@ it("reads a row's free-text specialty, and the field of study only when there is
     'both' => [['specialty_free_text' => 'Surgery', 'field_of_study_free_text' => 'Biology'], 'Surgery'],
     'neither' => [[], ''],
 ]);
+
+it("reads a row's degree from its credential, and from the free text only when there is none", function (array $row, string $expected): void {
+    $person = new EntryInstance;
+    $person->collection('people');
+    $person->data(['education' => [['type' => 'post_secondary', ...$row]]]);
+
+    expect(array_column((new ProviderProfileValues)->education($person), 'degree'))->toBe([$expected]);
+})->with([
+    'free text only' => [['degree_free_text' => 'BSN'], 'BSN'],
+    'a credential and free text' => [['activity' => ['unknown-degree'], 'degree_free_text' => 'Ignored'], 'unknown-degree'],
+    'neither' => [[], ''],
+]);
