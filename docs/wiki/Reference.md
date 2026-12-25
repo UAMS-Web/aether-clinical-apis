@@ -39,6 +39,7 @@ A worked example, with versioning rules, is the guide [Register an endpoint](Reg
 | `sunset` | a `DateTimeInterface`, on a deprecated endpoint only | none | When the endpoint stops answering. |
 | `allowedKeys` | a nested list of key names | none | The keys the payload may hold, for the contract tests below; not enforced when a request is answered. |
 | `watches` | a list of collection handles | none | The collections the endpoint reads. Saving, deleting or reaching the scheduled date of an entry in one of them clears the endpoint's cached responses. |
+| `watchesTaxonomies` | a list of taxonomy handles | none | The taxonomies the endpoint reads terms from. Saving or deleting a term in one of them, on any site, clears the endpoint's cached responses. |
 | `envelope` | `true` or `false` | `true` | Whether the data is answered as `{"version": ..., "data": ...}`; `false` answers it as it is. |
 | `route` | a whole path, with `{parameters}` | none | Serves the endpoint at this path instead of `{route_prefix}/{version}/{set}/{path}`, for a path another system fixed, such as `wp-json/wp/v2/provider`. |
 
@@ -112,6 +113,7 @@ A handler may also throw, as with `abort(404, 'Provider not found.')`. Every end
 An endpoint is cleared:
 
 - when an entry in a collection it `watches` is saved (publishing and unpublishing are saves), deleted, or reaches its scheduled date (`EntryScheduleReached`, fired by Statamic's scheduled task);
+- when a term in a taxonomy it `watchesTaxonomies` is saved or deleted;
 - by `php artisan clinical-apis:cache-clear`, which clears every registered endpoint, for a deploy;
 - by `php artisan clinical-apis:cache-clear <key>`, which clears the one endpoint registered under the key and exits `1`, naming it, when none is.
 
@@ -182,7 +184,7 @@ The first and third also run the denylist check. Each takes a response, read as 
 | Deprecation | `current`, or `deprecated` with its moment and sunset when they are set. |
 
 - `--api-version=v1` shows only that version's endpoints. The option is not `--version`, which Artisan takes for its own version.
-- `--json` prints a JSON array with one object per endpoint: `key`, `set`, `version`, `method`, `path`, `cache_ttl`, `throttle_per_minute`, `deprecated`, `deprecated_at` and `sunset` (ISO 8601, or `null`), `watches` and `description`. With no endpoints it prints `[]`.
+- `--json` prints a JSON array with one object per endpoint: `key`, `set`, `version`, `method`, `path`, `cache_ttl`, `throttle_per_minute`, `deprecated`, `deprecated_at` and `sunset` (ISO 8601, or `null`), `watches`, `watches_taxonomies` and `description`. With no endpoints it prints `[]`.
 - With no endpoints registered (or none of the version given) the table form says so. Either way the command exits `0`; an empty `--api-version=` exits `1`.
 - The list reads the configuration in effect when it runs. With the routes cached, each route keeps the prefix and throttle it had when `route:cache` ran, so after changing either, run `route:cache` again for requests to match the list.
 

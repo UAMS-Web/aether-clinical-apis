@@ -90,7 +90,7 @@ final class ListEndpointsCommand extends Command
      *
      * @param  ClinicalApiRegistry  $registry  Resolves the configured defaults and prefix.
      * @param  EndpointDefinition  $definition  The endpoint.
-     * @return array{key: string, set: string, version: string, method: string, path: string, cache_ttl: int, throttle_per_minute: int, deprecated: bool, deprecated_at: ?string, sunset: ?string, watches: list<string>, description: string} The details.
+     * @return array{key: string, set: string, version: string, method: string, path: string, cache_ttl: int, throttle_per_minute: int, deprecated: bool, deprecated_at: ?string, sunset: ?string, watches: list<string>, watches_taxonomies: list<string>, description: string} The details.
      */
     private function row(ClinicalApiRegistry $registry, EndpointDefinition $definition): array
     {
@@ -108,6 +108,7 @@ final class ListEndpointsCommand extends Command
             'deprecated_at' => $definition->deprecated instanceof DateTimeInterface ? $definition->deprecated->format(DATE_ATOM) : null,
             'sunset' => $definition->sunset?->format(DATE_ATOM),
             'watches' => $definition->watches,
+            'watches_taxonomies' => $definition->watchesTaxonomies,
             'description' => $definition->description,
         ];
     }

@@ -34,9 +34,7 @@ final class FindADocEndpoints
     /**
      * The collections a provider's payload and eligibility read: the person, the
      * locations that make them eligible, the specializations named in it, and
-     * the entries whose titles the profile fields name (#52). The taxonomy
-     * terms the payload reads are not watched, since a watch names a
-     * collection; a renamed term shows when the cached index expires.
+     * the entries whose titles the profile fields name (#52).
      *
      * @var list<string>
      */
@@ -50,6 +48,23 @@ final class FindADocEndpoints
         'patient_types',
         'departments',
         'service_lines',
+    ];
+
+    /**
+     * The taxonomies whose term titles a provider's payload names, in either
+     * set: boards, associations, the portal, education and training rows,
+     * credentials and a resident's year (#57).
+     *
+     * @var list<string>
+     */
+    public const array WATCHES_TAXONOMIES = [
+        'certifications',
+        'membership_organizations',
+        'portals',
+        'specialties',
+        'education_organizations',
+        'credentials',
+        'residency_years',
     ];
 
     /**
@@ -89,6 +104,7 @@ final class FindADocEndpoints
                 throttlePerMinute: $rateLimit,
                 cacheTtl: $ttl,
                 watches: self::WATCHES,
+                watchesTaxonomies: self::WATCHES_TAXONOMIES,
             ),
             new EndpointDefinition(
                 key: 'find-a-doc.providers.show',
@@ -100,6 +116,7 @@ final class FindADocEndpoints
                 throttlePerMinute: $rateLimit,
                 cacheTtl: 0,
                 watches: self::WATCHES,
+                watchesTaxonomies: self::WATCHES_TAXONOMIES,
             ),
         ];
     }

@@ -128,6 +128,12 @@ it('reads the version, cache time and rate limit from the configuration', functi
         ->and([$show->version, $show->cacheTtl, $show->throttlePerMinute])->toBe([$version, 0, $rateLimit])
         ->and([$index->uri(), $show->uri()])->toBe(["{$version}/find-a-doc/providers", "{$version}/find-a-doc/providers/{provider}"])
         ->and([$index->watches, $show->watches])->toBe([FindADocEndpoints::WATCHES, FindADocEndpoints::WATCHES])
+        ->and([$index->watchesTaxonomies, $show->watchesTaxonomies])->toBe([FindADocEndpoints::WATCHES_TAXONOMIES, FindADocEndpoints::WATCHES_TAXONOMIES])
+        ->and(FindADocEndpoints::WATCHES_TAXONOMIES)->toBe([
+            'certifications', 'membership_organizations', 'portals', 'specialties', 'education_organizations',
+            'credentials', 'residency_years',
+        ])
+        ->and(array_map(fn (EndpointDefinition $definition): array => $definition->watchesTaxonomies, WordPressProviderEndpoints::definitions(new Repository(['find_a_doc_api' => $configured]))))->toBe([FindADocEndpoints::WATCHES_TAXONOMIES, FindADocEndpoints::WATCHES_TAXONOMIES])
         ->and(FindADocEndpoints::WATCHES)->toBe([
             'people', 'clinical_locations', 'clinical_specializations', 'clinical_conditions', 'clinical_expertise',
             'clinical_services', 'patient_types', 'departments', 'service_lines',
