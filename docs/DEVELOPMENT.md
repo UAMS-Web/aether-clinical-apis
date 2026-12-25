@@ -71,13 +71,16 @@ So declaring editions later, with `free` first, leaves an install that never cho
 
 ## Running the host-bound tests
 
-`tests/Feature/` holds tests that extend the host's `Tests\TestCase`. They are not part of `composer ci`: the package has no `Feature` suite and PHPStan excludes the directory, because `Tests\TestCase` does not exist in this package. From the host root:
+`tests/Feature/` holds tests that extend the host's `Tests\TestCase`, which every Laravel application ships. They are not part of `composer ci`: the package has no `Feature` suite and PHPStan excludes the directory, because `Tests\TestCase` does not exist in this package. Nothing else of the host's is needed, so any Statamic host that installs the add-on through a path repository runs them, once it has Pest:
 
 ```bash
-php artisan test vendor/uams-web/aether-clinical-apis/tests/Feature/HostRegistersAddonTest.php
+composer require --dev pestphp/pest pestphp/pest-plugin-laravel
+vendor/bin/pest vendor/uams-web/aether-clinical-apis/tests/Feature/
 ```
 
-`HostRegistersAddonTest` asserts that the host lists the add-on and registers its service provider. Add a host-bound test for each behavior only a host exercises, and run the whole directory with `php artisan test vendor/uams-web/aether-clinical-apis/tests/Feature/`. The `host-only-behavior-needs-a-host-run` rule says when a run is required, and the `host-app-tests` skill covers claiming a slot and reading results.
+`HostRegistersAddonTest` asserts that the host lists the add-on and registers its service provider. A test that saves collections or entries extends `tests/Feature/Support/HostStacheTestCase.php`. It gives each test a throwaway Stache root, blueprint directory and in-memory cache, and a stand-in for each host fieldset the add-on blueprints reference that the host lacks (`UAMS-Web/uams-statamic` keeps fieldsets such as `uamsweb_schema` in its own `resources/fieldsets`). A host does not autoload a dependency's `autoload-dev`, so a test loads the support files it uses with `require_once`, as `tests/Feature/FindADoc/ProviderApiTest.php` does.
+
+Add a host-bound test for each behavior only a host exercises. The `host-only-behavior-needs-a-host-run` rule says when a run is required, and the `host-app-tests` skill covers claiming a slot and reading results.
 
 ## Patch leakage
 
