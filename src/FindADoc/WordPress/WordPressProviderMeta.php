@@ -11,13 +11,9 @@ use Statamic\Entries\Entry;
 use Statamic\Facades\Asset;
 use Statamic\Facades\Entry as EntryFacade;
 use Statamic\Facades\Image;
-use Statamic\Facades\Term;
 use Statamic\Facades\URL;
-use Statamic\Fields\Value;
 use Statamic\Imaging\GlideImageManipulator;
-use Statamic\Taxonomies\LocalizedTerm;
-use UAMSWeb\Aether\Enums\LanguageBCP47;
-use UAMSWeb\Aether\People\Support\RoleTitleValue;
+use UAMSWeb\Aether\ClinicalApis\FindADoc\ProviderProfileValues;
 use UAMSWeb\Aether\People\Support\TraineeType;
 
 /**
@@ -73,8 +69,12 @@ final class WordPressProviderMeta
      * Hold what turns a Statamic entry id into the id WordPress gave the same record.
      *
      * @param  WordPressPostId  $postIds  The WordPress id of an entry.
+     * @param  ProviderProfileValues  $values  Reads the profile fields both provider payloads share.
      */
-    public function __construct(private readonly WordPressPostId $postIds) {}
+    public function __construct(
+        private readonly WordPressPostId $postIds,
+        private readonly ProviderProfileValues $values,
+    ) {}
 
     /**
      * The `provider_meta` object for one provider.
@@ -94,25 +94,25 @@ final class WordPressProviderMeta
             'physician_last_name' => $last,
             'physician_full_name' => $this->fullName($person, $first, $middle, $last),
             'physician_title' => $resident ? self::RESIDENT_TITLE : $this->clinicalTitle($person),
-            'physician_service_line' => $this->entryTitles($person->get('service_line'))[0] ?? '',
-            'physician_clinical_bio' => $this->html($person, 'bio_clinical'),
+            'physician_service_line' => $this->values->entryTitles($person->get('service_line'))[0] ?? '',
+            'physician_clinical_bio' => $this->values->html($person, 'bio_clinical'),
             'physician_short_clinical_bio' => $this->shortBio($person),
             'physician_gender' => $this->gender($person->get('gender')),
             'physician_accepting_new_patients' => $this->flag($person->get('accepting_patients_query')) ?? '',
             'physician_second_opinion' => $this->flag($person->get('second_opinions_query')),
-            'physician_patient_types' => implode(', ', $this->entryTitles($person->get('patient_types'))),
-            'physician_npi' => $this->text($person->get('npi')),
-            'physician_youtube_link' => $this->text($person->get('clinical_video_url')),
-            'physician_hidden' => $this->truthy($person->get('hidden_from_provider_list_query')),
-            'provider_podcast' => self::podcast($this->text($person->get('podcast_guest_name_uams_health_talk'))),
-            'physician_languages' => implode(', ', $this->languages($person->get('language'))),
+            'physician_patient_types' => implode(', ', $this->values->entryTitles($person->get('patient_types'))),
+            'physician_npi' => $this->values->text($person->get('npi')),
+            'physician_youtube_link' => $this->values->text($person->get('clinical_video_url')),
+            'physician_hidden' => $this->values->truthy($person->get('hidden_from_provider_list_query')),
+            'provider_podcast' => self::podcast($this->values->text($person->get('podcast_guest_name_uams_health_talk'))),
+            'physician_languages' => implode(', ', array_column($this->values->languages($person->get('language')), 'name')),
             'physician_eligible_appointments' => $resident ? 0 : $this->flag($person->get('appointments_query')),
             'physician_thumbnail' => $this->portraitUrl($person, self::THUMBNAIL_SIZE),
             'physician_photo' => $this->portraitUrl($person, self::PHOTO_SIZE),
             'physician_referral_required' => $this->flag($person->get('referral_required')),
             'physician_portal' => $this->portal($person),
-            'physician_clinical_focus' => $this->html($person, 'clinical_focus'),
-            'physician_academic_bio' => $this->html($person, 'bio_academic'),
+            'physician_clinical_focus' => $this->values->html($person, 'clinical_focus'),
+            'physician_academic_bio' => $this->values->html($person, 'bio_academic'),
         ];
 
         // A list WordPress fills only when it has rows, so an empty one is left out
@@ -122,15 +122,15 @@ final class WordPressProviderMeta
         }
 
         foreach (['physician_faculty_appointment' => 'faculty_role_title', 'physician_academic_admin_role' => 'academic_leadership_role'] as $key => $set) {
-            $roles = $this->roles($person, $set);
+            $roles = $this->values->roles($person, $set);
             if ($roles !== []) {
                 $data[$key] = $roles;
             }
         }
 
         $data['physician_residency_program'] = $resident ? $this->residencyProgram($person) : '';
-        $data['physician_boards'] = implode(',', $this->rowTermTitles($person->get('certifications'), 'activity', 'certifications'));
-        $data['physician_associations'] = implode(',', $this->rowTermTitles($person->get('member_of'), 'organization', 'membership_organizations'));
+        $data['physician_boards'] = implode(',', $this->values->rowTermTitles($person->get('certifications'), 'activity', 'certifications'));
+        $data['physician_associations'] = implode(',', $this->values->rowTermTitles($person->get('member_of'), 'organization', 'membership_organizations'));
 
         $locations = $this->locations($person);
         if ($locations !== []) {
@@ -147,16 +147,16 @@ final class WordPressProviderMeta
             $data["physician_{$key}_list"] = implode(', ', array_column($linked, 'title'));
         }
 
-        $data['physician_research_bio'] = $this->html($person, 'bio_research');
-        $data['physician_research_interests'] = $this->text($person->get('research_interests_free_text'));
-        $data['physician_research_profiles_link'] = $this->text($person->get('research_profile_url'));
+        $data['physician_research_bio'] = $this->values->html($person, 'bio_research');
+        $data['physician_research_interests'] = $this->values->text($person->get('research_interests_free_text'));
+        $data['physician_research_profiles_link'] = $this->values->text($person->get('research_profile_url'));
 
         $publications = $this->publications($person->get('research_publication_select'));
         if ($publications !== []) {
             $data['physician_pubmed'] = $publications;
         }
 
-        $data['physician_pubmed_author_id'] = $this->text($person->get('pubmed_author_id'));
+        $data['physician_pubmed_author_id'] = $this->values->text($person->get('pubmed_author_id'));
         $count = $person->get('research_publication_display_count');
         $data['physician_pubmed_count'] = \is_int($count) || (\is_string($count) && ctype_digit($count)) ? (string) $count : self::DEFAULT_PUBMED_COUNT;
 
@@ -243,7 +243,7 @@ final class WordPressProviderMeta
         $name = $person->get('person_name');
         $stored = \is_array($name) ? ($name[$part] ?? null) : null;
 
-        return $this->text(\is_array($stored) ? ($stored['text'] ?? null) : null);
+        return $this->values->text(\is_array($stored) ? ($stored['text'] ?? null) : null);
     }
 
     /**
@@ -258,8 +258,8 @@ final class WordPressProviderMeta
     private function fullName(Entry $person, string $first, string $middle, string $last): string
     {
         $name = $person->get('person_name');
-        $suffix = \is_array($name) ? $this->text($name['generational_suffix'] ?? null) : '';
-        $degrees = $this->termTitles($person->get('credentials'), 'credentials');
+        $suffix = \is_array($name) ? $this->values->text($name['generational_suffix'] ?? null) : '';
+        $degrees = $this->values->termTitles($person->get('credentials'), 'credentials');
 
         return $first.' '.($middle !== '' ? $middle.' ' : '').$last
             .($suffix !== '' ? '&nbsp;'.$suffix : '')
@@ -274,12 +274,12 @@ final class WordPressProviderMeta
      */
     private function clinicalTitle(Entry $person): string
     {
-        foreach ($this->stringList($person->get('clinical_specializations')) as $id) {
+        foreach ($this->values->stringList($person->get('clinical_specializations')) as $id) {
             $specialization = EntryFacade::find($id);
             if ($specialization instanceof Entry) {
-                $occupation = $this->text($specialization->get('title_occupation'));
+                $occupation = $this->values->text($specialization->get('title_occupation'));
 
-                return $occupation !== '' ? $occupation : $this->text($specialization->get('title'));
+                return $occupation !== '' ? $occupation : $this->values->text($specialization->get('title'));
             }
         }
 
@@ -294,42 +294,9 @@ final class WordPressProviderMeta
      */
     private function shortBio(Entry $person): string
     {
-        $short = $this->html($person, 'bio_clinical_short');
+        $short = $this->values->html($person, 'bio_clinical_short');
 
-        return $short !== '' ? $short : self::trimWords($this->html($person, 'bio_clinical'), self::SHORT_BIO_WORDS);
-    }
-
-    /**
-     * A field's HTML: a Bard or rich-text field rendered by its fieldtype, or text as stored.
-     *
-     * @param  Entry  $person  The person.
-     * @param  string  $handle  The field's handle.
-     * @return string The HTML, or empty.
-     */
-    private function html(Entry $person, string $handle): string
-    {
-        // Statamic gives a `Value` here; its return is untyped, so anything else is read as it is
-        $augmented = $person->augmentedValue($handle);
-        // @pest-mutate-ignore: InstanceOfToTrue
-        $value = $augmented instanceof Value ? $augmented->value() : $augmented;
-        if (\is_string($value)) {
-            return $value;
-        }
-
-        // A Bard field with sets augments to a list of sets; keep the text ones' HTML
-        if (\is_array($value)) {
-            $html = '';
-            foreach ($value as $set) {
-                $text = \is_array($set) ? ($set['text'] ?? null) : null;
-                // Concatenation converts a stringable object as the cast does; the cast keeps the type explicit
-                // @pest-mutate-ignore: RemoveStringCast
-                $html .= \is_string($text) ? $text : (\is_object($text) && method_exists($text, '__toString') ? (string) $text : '');
-            }
-
-            return $html;
-        }
-
-        return \is_object($value) && method_exists($value, '__toString') ? (string) $value : '';
+        return $short !== '' ? $short : self::trimWords($this->values->html($person, 'bio_clinical'), self::SHORT_BIO_WORDS);
     }
 
     /**
@@ -355,40 +322,7 @@ final class WordPressProviderMeta
             return null;
         }
 
-        return $this->truthy($value) ? '1' : '0';
-    }
-
-    /**
-     * Whether a stored yes/no value is yes.
-     *
-     * @param  mixed  $value  The stored value.
-     * @return bool Whether it is yes.
-     */
-    private function truthy(mixed $value): bool
-    {
-        return filter_var($value, FILTER_VALIDATE_BOOLEAN);
-    }
-
-    /**
-     * A stored scalar as text: a string as it is, a number in decimal, anything else empty.
-     *
-     * @param  mixed  $value  The stored value.
-     * @return string The text.
-     */
-    private function text(mixed $value): string
-    {
-        return \is_string($value) || \is_int($value) || \is_float($value) ? (string) $value : '';
-    }
-
-    /**
-     * The names of the person's languages, from their BCP 47 codes.
-     *
-     * @param  mixed  $value  The stored codes.
-     * @return list<string> The names, in stored order; a code with no name is given as stored.
-     */
-    private function languages(mixed $value): array
-    {
-        return array_map(fn (string $code): string => LanguageBCP47::tryFrom($code)?->description() ?? $code, $this->stringList($value));
+        return $this->values->truthy($value) ? '1' : '0';
     }
 
     /**
@@ -442,22 +376,13 @@ final class WordPressProviderMeta
      */
     private function portal(Entry $person): array
     {
-        foreach ($this->publishedEntries($person->get('clinical_locations')) as $location) {
-            $term = $this->term($this->stringList($location->get('portals'))[0] ?? null, 'portals');
-            if (! $term instanceof LocalizedTerm) {
-                break;
-            }
+        $portal = $this->values->portal($person);
 
-            $url = $this->text($term->get('official_website'));
-
-            return [
-                'name' => $this->text($term->get('title')),
-                'content' => '',
-                'url' => $url === '' ? null : ['title' => '', 'url' => $url, 'target' => ''],
-            ];
-        }
-
-        return ['name' => '', 'content' => '', 'url' => null];
+        return [
+            'name' => $portal['name'] ?? '',
+            'content' => '',
+            'url' => ($portal['url'] ?? '') === '' ? null : ['title' => '', 'url' => $portal['url'], 'target' => ''],
+        ];
     }
 
     /**
@@ -472,56 +397,32 @@ final class WordPressProviderMeta
      */
     private function education(Entry $person): array
     {
-        $rows = [];
-        foreach (['education', 'training'] as $field) {
-            $stored = $person->get($field);
-            foreach (\is_array($stored) ? $stored : [] as $row) {
-                if (! \is_array($row) || ($row['enabled'] ?? true) === false) {
-                    continue;
-                }
-
-                $set = $this->text($row['type'] ?? null);
-                $specialties = $this->termTitles($row['specialty'] ?? null, 'specialties');
-                $rows[] = [
-                    'type' => self::TRAINING_TYPES[$set] ?? ucwords(str_replace('_', ' ', $set)),
-                    'school' => $this->termTitles($row['organization'] ?? null, 'education_organizations', keepUnknown: true)[0] ?? '',
-                    'degree' => $this->termTitles($row['activity'] ?? null, 'credentials', keepUnknown: true)[0] ?? $this->text($row['degree_free_text'] ?? null),
-                    'specialty' => $specialties !== [] ? implode(', ', $specialties) : $this->text($row['specialty_free_text'] ?? $row['field_of_study_free_text'] ?? null),
-                    'description' => $this->text($row['notes'] ?? null),
-                ];
-            }
-        }
-
-        return $rows;
+        return array_map(
+            static fn (array $row): array => [
+                'type' => self::TRAINING_TYPES[$row['set']] ?? ucwords(str_replace('_', ' ', $row['set'])),
+                'school' => $row['school'],
+                'degree' => $row['degree'],
+                'specialty' => $row['specialty'],
+                'description' => $row['description'],
+            ],
+            $this->values->education($person),
+        );
     }
 
     /**
-     * The person's roles of one set from `job_title`: each department and composed title.
+     * The selected publications' citations, numbered from 1 as WordPress numbers them.
      *
-     * @param  Entry  $person  The person.
-     * @param  string  $set  The set: `faculty_role_title` or `academic_leadership_role`.
-     * @return list<array{department: string, title: string}> The roles.
+     * @param  mixed  $rows  The stored rows.
+     * @return array<int, array{information: string}> The citations.
      */
-    private function roles(Entry $person, string $set): array
+    private function publications(mixed $rows): array
     {
-        $roles = [];
-        $stored = $person->get('job_title');
-        foreach (\is_array($stored) ? $stored : [] as $row) {
-            if (! \is_array($row) || ($row['type'] ?? null) !== $set || ($row['enabled'] ?? true) === false) {
-                continue;
-            }
-
-            $title = $row['title'] ?? null;
-            $composed = \is_array($title) && ($title['mode'] ?? null) === RoleTitleValue::MODE_UNSTRUCTURED
-                ? trim($this->text($title['value'] ?? null))
-                : RoleTitleValue::composeFromMixed($title);
-            $roles[] = [
-                'department' => $this->entryTitles($row['department'] ?? null)[0] ?? '',
-                'title' => \is_string($title) ? $title : $composed,
-            ];
+        $publications = [];
+        foreach ($this->values->publications($rows) as $index => $information) {
+            $publications[$index + 1] = ['information' => $information];
         }
 
-        return $roles;
+        return $publications;
     }
 
     /**
@@ -532,32 +433,12 @@ final class WordPressProviderMeta
      */
     private function residencyProgram(Entry $person): string
     {
-        $department = $this->entryTitles($person->get('resident_academic_department'))[0] ?? '';
-        $year = $this->truthy($person->get('resident_chief_query'))
+        $department = $this->values->entryTitles($person->get('resident_academic_department'))[0] ?? '';
+        $year = $this->values->truthy($person->get('resident_chief_query'))
             ? 'Chief Resident'
-            : ($this->termTitles($person->get('resident_academic_year'), 'residency_years')[0] ?? '');
+            : ($this->values->termTitles($person->get('resident_academic_year'), 'residency_years')[0] ?? '');
 
         return $department.', '.$year;
-    }
-
-    /**
-     * The titles of the terms one column of a list of rows names, in row order.
-     *
-     * @param  mixed  $rows  The stored rows.
-     * @param  string  $column  The column naming a term.
-     * @param  string  $taxonomy  The terms' taxonomy.
-     * @return list<string> The titles.
-     */
-    private function rowTermTitles(mixed $rows, string $column, string $taxonomy): array
-    {
-        $titles = [];
-        foreach (\is_array($rows) ? $rows : [] as $row) {
-            if (\is_array($row) && ($row['enabled'] ?? true) !== false) {
-                array_push($titles, ...$this->termTitles($row[$column] ?? null, $taxonomy));
-            }
-        }
-
-        return $titles;
     }
 
     /**
@@ -569,15 +450,15 @@ final class WordPressProviderMeta
     private function locations(Entry $person): array
     {
         $locations = [];
-        foreach ($this->publishedEntries($person->get('clinical_locations')) as $location) {
-            $separate = $this->truthy($location->get('phone_appointment_query'));
+        foreach ($this->values->publishedEntries($person->get('clinical_locations')) as $location) {
+            $separate = $this->values->truthy($location->get('phone_appointment_query'));
             $new = $separate ? self::phone($location->get('phone_appointment_new')) : '';
-            $return = $separate && $this->truthy($location->get('phone_appointment_return_query')) ? self::phone($location->get('phone_appointment_return')) : '';
-            $title = $this->text($location->get('title'));
+            $return = $separate && $this->values->truthy($location->get('phone_appointment_return_query')) ? self::phone($location->get('phone_appointment_return')) : '';
+            $title = $this->values->text($location->get('title'));
             $data = [
-                'link' => $this->text($location->absoluteUrl()),
+                'link' => $this->values->text($location->absoluteUrl()),
                 'title' => $title,
-                'slug' => $this->text($location->slug()),
+                'slug' => $this->values->text($location->slug()),
                 'locations_phone_title' => 'Clinic Phone Number',
                 'location_clinic_phone' => self::phone($location->get('phone')),
                 'location_phone_text' => 'Appointment Phone Number'.($separate ? 's' : ''),
@@ -611,135 +492,19 @@ final class WordPressProviderMeta
      */
     private function linkedEntries(mixed $value): array
     {
-        $entries = $this->publishedEntries($value);
-        usort($entries, fn (Entry $a, Entry $b): int => strcmp($this->text($a->get('title')), $this->text($b->get('title'))));
+        $entries = $this->values->publishedEntries($value);
+        usort($entries, fn (Entry $a, Entry $b): int => strcmp($this->values->text($a->get('title')), $this->values->text($b->get('title'))));
 
         $linked = [];
         foreach ($entries as $entry) {
             $linked[$this->postIds->of($entry)] = [
-                'link' => $this->text($entry->absoluteUrl()),
-                'title' => $this->text($entry->get('title')),
-                'slug' => $this->text($entry->slug()),
+                'link' => $this->values->text($entry->absoluteUrl()),
+                'title' => $this->values->text($entry->get('title')),
+                'slug' => $this->values->text($entry->slug()),
             ];
         }
 
         return $linked;
     }
 
-    /**
-     * The selected publications' citations, numbered from 1 as WordPress numbers them.
-     *
-     * Statamic stores a PubMed id and the citation it fetched; a row with no citation is left out.
-     *
-     * @param  mixed  $rows  The stored rows.
-     * @return array<int, array{information: string}> The citations.
-     */
-    private function publications(mixed $rows): array
-    {
-        $publications = [];
-        foreach (\is_array($rows) ? $rows : [] as $row) {
-            $information = \is_array($row) ? $this->text($row['pubmed_information'] ?? null) : '';
-            if ($information !== '') {
-                $publications[\count($publications) + 1] = ['information' => $information];
-            }
-        }
-
-        return $publications;
-    }
-
-    /**
-     * The published, live entries a relationship names, in stored order.
-     *
-     * @param  mixed  $value  The stored entry ids.
-     * @return list<Entry> The entries.
-     */
-    private function publishedEntries(mixed $value): array
-    {
-        $entries = [];
-        foreach ($this->stringList($value) as $id) {
-            $entry = EntryFacade::find($id);
-            if ($entry instanceof Entry && $entry->status() === 'published' && $entry->value('editors_only') !== true) {
-                $entries[] = $entry;
-            }
-        }
-
-        return $entries;
-    }
-
-    /**
-     * The titles of the entries a relationship names, in stored order; one that does not exist is left out.
-     *
-     * @param  mixed  $value  The stored entry ids.
-     * @return list<string> The titles.
-     */
-    private function entryTitles(mixed $value): array
-    {
-        $titles = [];
-        foreach ($this->stringList($value) as $id) {
-            $entry = EntryFacade::find($id);
-            $title = $entry instanceof Entry ? $this->text($entry->get('title')) : '';
-            if ($title !== '') {
-                $titles[] = $title;
-            }
-        }
-
-        return $titles;
-    }
-
-    /**
-     * The titles of the terms a field names, in stored order.
-     *
-     * @param  mixed  $value  The stored slugs, bare or as `taxonomy::slug`.
-     * @param  string  $taxonomy  The taxonomy a bare slug belongs to.
-     * @param  bool  $keepUnknown  Whether a slug that names no term is given as stored rather than left out.
-     * @return list<string> The titles.
-     */
-    private function termTitles(mixed $value, string $taxonomy, bool $keepUnknown = false): array
-    {
-        $titles = [];
-        foreach ($this->stringList($value) as $reference) {
-            $term = $this->term($reference, $taxonomy);
-            $title = $term instanceof LocalizedTerm ? $this->text($term->get('title')) : '';
-            if ($title !== '') {
-                $titles[] = $title;
-            } elseif ($keepUnknown) {
-                $titles[] = $reference;
-            }
-        }
-
-        return $titles;
-    }
-
-    /**
-     * The term a stored reference names.
-     *
-     * @param  ?string  $reference  A slug, bare or as `taxonomy::slug`.
-     * @param  string  $taxonomy  The taxonomy a bare slug belongs to.
-     * @return ?LocalizedTerm The term, or null.
-     */
-    private function term(?string $reference, string $taxonomy): ?LocalizedTerm
-    {
-        if ($reference === null) {
-            return null;
-        }
-
-        // `Term::find()` gives a localized term or null; its return is untyped, so anything else is read as none
-        $found = Term::find(str_contains($reference, '::') ? $reference : $taxonomy.'::'.$reference);
-
-        // @pest-mutate-ignore: InstanceOfToTrue
-        return $found instanceof LocalizedTerm ? $found : null;
-    }
-
-    /**
-     * A stored scalar or list as a list of non-empty strings.
-     *
-     * @param  mixed  $value  The stored value.
-     * @return list<string> The strings.
-     */
-    private function stringList(mixed $value): array
-    {
-        $values = \is_array($value) ? $value : [$value];
-
-        return array_values(array_filter($values, fn (mixed $item): bool => \is_string($item) && $item !== ''));
-    }
 }
