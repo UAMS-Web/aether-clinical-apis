@@ -8,6 +8,7 @@ use Statamic\Facades\Entry;
 use Statamic\Facades\Stache;
 use UAMSWeb\Aether\Clinical\Computeds\ProviderPeople\ClinicalTitleResolver;
 use UAMSWeb\Aether\ClinicalApis\FindADoc\ProviderPayloadTransformer;
+use UAMSWeb\Aether\ClinicalApis\FindADoc\ProviderProfileValues;
 use UAMSWeb\Aether\People\ComputedFields\ProviderPeople\ProviderPeoplePersonNameComputedValues;
 
 /**
@@ -174,7 +175,7 @@ function payloadTransformerTransformer(array $texts = []): ProviderPayloadTransf
         }
     };
 
-    return new ProviderPayloadTransformer($names, new ClinicalTitleResolver);
+    return new ProviderPayloadTransformer($names, new ClinicalTitleResolver, new ProviderProfileValues);
 }
 
 it('builds the full allow-listed payload from a filled-in person', function (): void {
@@ -212,15 +213,34 @@ it('builds the full allow-listed payload from a filled-in person', function (): 
         'pronouns' => 'he-him',
         'gender' => 'Female',
         'npi' => '1234567890',
+        'languages' => [],
+        'patient_types' => [],
         'appointments' => [
             'accepting_new_patients' => true,
             'referral_required' => true,
+            'eligible' => false,
+            'second_opinion' => false,
+            'primary_care' => false,
         ],
+        'portal' => null,
         'is_resident' => true,
         'portrait' => [
             'headshot' => 'portraits/mccoy-3x4.jpg',
             'wide' => 'portraits/mccoy-16x9.jpg',
         ],
+        'biography' => ['clinical_short' => null, 'clinical' => null, 'academic' => null, 'research' => null],
+        'clinical_focus' => null,
+        'media' => ['video_url' => null, 'podcast_guest_name' => null],
+        'education' => [],
+        'boards' => [],
+        'associations' => [],
+        'academic' => ['appointments' => [], 'leadership_roles' => []],
+        'research' => ['interests' => null, 'profile_url' => null, 'publications' => [], 'pubmed_author_id' => null],
+        'locations' => [],
+        'expertise' => [],
+        'conditions' => [],
+        'treatments' => [],
+        'regions' => [],
     ])
         ->and($person->absoluteUrl())->toEndWith('/people/leonard-mccoy');
 });
@@ -245,15 +265,34 @@ it('emits null or empty values for a person with nothing filled in', function ()
         'pronouns' => null,
         'gender' => null,
         'npi' => null,
+        'languages' => [],
+        'patient_types' => [],
         'appointments' => [
             'accepting_new_patients' => false,
             'referral_required' => false,
+            'eligible' => false,
+            'second_opinion' => false,
+            'primary_care' => false,
         ],
+        'portal' => null,
         'is_resident' => false,
         'portrait' => [
             'headshot' => null,
             'wide' => null,
         ],
+        'biography' => ['clinical_short' => null, 'clinical' => null, 'academic' => null, 'research' => null],
+        'clinical_focus' => null,
+        'media' => ['video_url' => null, 'podcast_guest_name' => null],
+        'education' => [],
+        'boards' => [],
+        'associations' => [],
+        'academic' => ['appointments' => [], 'leadership_roles' => []],
+        'research' => ['interests' => null, 'profile_url' => null, 'publications' => [], 'pubmed_author_id' => null],
+        'locations' => [],
+        'expertise' => [],
+        'conditions' => [],
+        'treatments' => [],
+        'regions' => [],
     ]);
 });
 
@@ -381,9 +420,18 @@ it('reads the stored true_false forms as strict booleans', function (mixed $stor
     $payload = payloadTransformerTransformer()->toArray(payloadTransformerPerson('flags', [
         'accepting_patients_query' => $stored,
         'referral_required' => $stored,
+        'appointments_query' => $stored,
+        'second_opinions_query' => $stored,
+        'primary_care_query' => $stored,
     ]));
 
-    expect($payload['appointments'])->toBe(['accepting_new_patients' => $expected, 'referral_required' => $expected]);
+    expect($payload['appointments'])->toBe([
+        'accepting_new_patients' => $expected,
+        'referral_required' => $expected,
+        'eligible' => $expected,
+        'second_opinion' => $expected,
+        'primary_care' => $expected,
+    ]);
 })->with([
     'true' => [true, true],
     'the string "1"' => ['1', true],

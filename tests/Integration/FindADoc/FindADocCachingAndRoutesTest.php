@@ -7,6 +7,7 @@ use Illuminate\Config\Repository;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Cache;
 use Statamic\Entries\Entry as EntryInstance;
+use Statamic\Facades\Collection as CollectionFacade;
 use Statamic\Facades\Entry;
 use UAMSWeb\Aether\ClinicalApis\ClinicalApiRegistry;
 use UAMSWeb\Aether\ClinicalApis\EndpointDefinition;
@@ -79,7 +80,7 @@ it('keeps the cached index for 300 seconds by default, and no longer', function 
     expect($kept)->toBe([true, false]);
 });
 
-it('rebuilds the cached index when a person, a location or a specialization is saved', function (string $collection): void {
+it('rebuilds the cached index when an entry of a watched collection is saved', function (string $collection): void {
     fadApiCast();
     $first = fadApiBody($this, '/api/v1/find-a-doc/providers');
 
@@ -87,17 +88,25 @@ it('rebuilds the cached index when a person, a location or a specialization is s
     fadApiPerson('prov-kirk', 'james-kirk', 'James', 'Kirk');
     $cached = fadApiBody($this, '/api/v1/find-a-doc/providers');
 
-    // Then any entry of a watched collection is saved with its events
+    // Then an entry of a watched collection is saved with its events, in a collection made for it when the cast has none
+    if (CollectionFacade::findByHandle($collection) === null) {
+        CollectionFacade::make($collection)->save();
+    }
+
     $entry = Entry::whereCollection($collection)->first();
     if (! $entry instanceof EntryInstance) {
-        throw new RuntimeException("No {$collection} entry to save.");
+        $entry = new EntryInstance;
+        $entry->collection($collection);
+        $entry->locale('default');
+        $entry->slug('watched-'.$collection);
+        $entry->data(['title' => 'Watched']);
     }
 
     $entry->save();
 
     expect($cached)->toBe($first)
         ->and(fadApiBody($this, '/api/v1/find-a-doc/providers'))->not->toBe($first)->toContain('"id":"prov-kirk"');
-})->with(['people', 'clinical_locations', 'clinical_specializations']);
+})->with(FindADocEndpoints::WATCHES);
 
 it('does not cache the show', function (): void {
     fadApiCast();
@@ -118,7 +127,11 @@ it('reads the version, cache time and rate limit from the configuration', functi
     expect([$index->version, $index->cacheTtl, $index->throttlePerMinute])->toBe([$version, $ttl, $rateLimit])
         ->and([$show->version, $show->cacheTtl, $show->throttlePerMinute])->toBe([$version, 0, $rateLimit])
         ->and([$index->uri(), $show->uri()])->toBe(["{$version}/find-a-doc/providers", "{$version}/find-a-doc/providers/{provider}"])
-        ->and([$index->watches, $show->watches])->toBe([['people', 'clinical_locations', 'clinical_specializations'], ['people', 'clinical_locations', 'clinical_specializations']])
+        ->and([$index->watches, $show->watches])->toBe([FindADocEndpoints::WATCHES, FindADocEndpoints::WATCHES])
+        ->and(FindADocEndpoints::WATCHES)->toBe([
+            'people', 'clinical_locations', 'clinical_specializations', 'clinical_conditions', 'clinical_expertise',
+            'clinical_services', 'patient_types', 'departments', 'service_lines',
+        ])
         ->and(array_map(fn (EndpointDefinition $definition): ?int => $definition->throttlePerMinute, WordPressProviderEndpoints::definitions(new Repository(['find_a_doc_api' => $configured]))))->toBe([$rateLimit, $rateLimit]);
 })->with([
     'the shipped defaults' => [require dirname(__DIR__, 3).'/config/find_a_doc_api.php', 'v1', 300, 60],

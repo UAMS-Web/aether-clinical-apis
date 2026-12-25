@@ -67,12 +67,14 @@ it('emits exactly the allow-listed keys, the public NPI and gender, and none of 
 
     expect(array_keys($provider))->toBe([
         'id', 'slug', 'url', 'name', 'credentials', 'clinical_title',
-        'specialties', 'service_line', 'pronouns', 'gender', 'npi', 'appointments', 'is_resident', 'portrait',
+        'specialties', 'service_line', 'pronouns', 'gender', 'npi', 'languages', 'patient_types', 'appointments',
+        'portal', 'is_resident', 'portrait', 'biography', 'clinical_focus', 'media', 'education', 'boards',
+        'associations', 'academic', 'research', 'locations', 'expertise', 'conditions', 'treatments', 'regions',
     ])
         ->and($provider['npi'])->toBe('1234567890')
         ->and($provider['gender'])->toBe('Male')
         ->and(array_keys(mustBeArray($provider['name'], 'name')))->toBe(['full', 'full_with_credentials', 'short_with_prefix', 'prefix'])
-        ->and(array_keys(mustBeArray($provider['appointments'], 'appointments')))->toBe(['accepting_new_patients', 'referral_required'])
+        ->and(array_keys(mustBeArray($provider['appointments'], 'appointments')))->toBe(['accepting_new_patients', 'referral_required', 'eligible', 'second_opinion', 'primary_care'])
         ->and(array_keys(mustBeArray($provider['portrait'], 'portrait')))->toBe(['headshot', 'wide'])
         ->and($provider)->not->toHaveKeys(['epic_ser_id', 'uams_workday_id', 'email', 'telephone', 'fax']);
 
@@ -234,7 +236,7 @@ it('emits null for an empty text and a false for a missing flag', function (): v
         ->and($payload['service_line'])->toBe([])
         ->and($payload['pronouns'])->toBeNull()
         ->and($payload['specialties'])->toBe([])
-        ->and($payload['appointments'])->toBe(['accepting_new_patients' => false, 'referral_required' => false])
+        ->and($payload['appointments'])->toBe(['accepting_new_patients' => false, 'referral_required' => false, 'eligible' => false, 'second_opinion' => false, 'primary_care' => false])
         ->and($payload['portrait'])->toBe(['headshot' => null, 'wide' => null]);
 });
 
@@ -282,6 +284,6 @@ it('coerces a stored boolean string to a strict bool and a single string to a li
 
     $payload = mustBeArray($this->getJson('/api/v1/find-a-doc/providers/prov-str')->assertOk()->json('data'), 'data');
 
-    expect($payload['appointments'])->toBe(['accepting_new_patients' => true, 'referral_required' => true])
+    expect($payload['appointments'])->toBe(['accepting_new_patients' => true, 'referral_required' => true, 'eligible' => false, 'second_opinion' => false, 'primary_care' => false])
         ->and($payload['service_line'])->toBe(['heart']);
 });
