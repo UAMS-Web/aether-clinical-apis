@@ -120,13 +120,7 @@ final class ContractShape
     private static function isDenied(string $name): bool
     {
         $name = strtolower($name);
-        foreach (self::DENIED_KEYS as $denied) {
-            if ($name === $denied || str_ends_with($name, '_'.$denied)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any(self::DENIED_KEYS, fn (string $denied): bool => $name === $denied || str_ends_with($name, '_'.$denied));
     }
 
     /**
