@@ -36,8 +36,8 @@ use Tests\TestCase;
  * which this add-on's tests used before they could run outside that host.
  *
  * This file is loaded with `require_once` from each test that uses it: a host
- * does not autoload a dependency's `autoload-dev`, so the class is not
- * autoloadable from there.
+ * does not autoload a dependency's `autoload-dev`, so the class cannot be
+ * autoloaded from there.
  */
 abstract class HostStacheTestCase extends TestCase
 {
@@ -109,7 +109,7 @@ abstract class HostStacheTestCase extends TestCase
         $this->fakeBlueprintDirectory = storage_path('framework/testing/aether-clinical-apis/'.uniqid('blueprints-', true));
         Blueprint::setDirectory($this->fakeBlueprintDirectory);
 
-        $this->registerMissingHostFieldsets();
+        $this->registerHostFieldsetStandIns();
 
         // Rebuild the index from the empty root, then drop what was memoized
         // against the host's content. The flush must follow the clear, which
@@ -139,16 +139,16 @@ abstract class HostStacheTestCase extends TestCase
     /**
      * Register a stand-in for each referenced fieldset the host does not define.
      *
-     * The add-on blueprints reference fieldsets that `UAMS-Web/uams-statamic`
-     * keeps in its own `resources/fieldsets` and no add-on ships, so in a plain
-     * host a blueprint fails to resolve (`Field uamsweb_schema.keywords not
-     * found`). A host that has a fieldset keeps its own.
+     * The add-on blueprints reference fieldset handles that `UAMS-Web/uams-statamic`
+     * defines in its own resources and no add-on ships, so in a plain host a
+     * blueprint fails to resolve (`Field <handle>.keywords not found`, for the
+     * schema fieldset). A host that has a fieldset keeps its own.
      *
      * The repository memoizes a saved fieldset, so each stand-in is saved into a
-     * throwaway directory and the host's directory is restored at once: the
-     * host's own fieldsets still resolve, and nothing is written to them.
+     * throwaway directory and the host's directory is restored at once: every
+     * fieldset the host defines still resolves, and nothing is written to them.
      */
-    private function registerMissingHostFieldsets(): void
+    private function registerHostFieldsetStandIns(): void
     {
         // Decided against the host's directory, before it is repointed.
         $missing = array_filter(
@@ -162,7 +162,7 @@ abstract class HostStacheTestCase extends TestCase
         }
 
         $original = Fieldset::directory();
-        $throwaway = \dirname($this->fakeStacheDirectory).'/fieldsets';
+        $throwaway = \dirname($this->fakeStacheDirectory).'/fieldset-stand-ins';
         File::ensureDirectoryExists($throwaway);
         Fieldset::setDirectory($throwaway);
 
@@ -196,8 +196,12 @@ abstract class HostStacheTestCase extends TestCase
 
         $references = [];
 
-        foreach (glob(base_path('vendor/uams-web/*/resources'), GLOB_ONLYDIR) ?: [] as $directory) {
-            foreach (File::allFiles($directory) as $file) {
+        foreach (File::directories(base_path('vendor/uams-web')) as $package) {
+            if (! is_dir($package.'/resources')) {
+                continue;
+            }
+
+            foreach (File::allFiles($package.'/resources') as $file) {
                 if ($file->getExtension() !== 'yaml') {
                     continue;
                 }

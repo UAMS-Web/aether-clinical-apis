@@ -42,6 +42,7 @@ final class ProviderLocationFixtures
         $query = EntryFacade::query();
         $query->where('collection', 'clinical_locations');
         $query->where('slug', self::PUBLISHED_LOCATION_SLUG);
+
         $existing = $query->first();
 
         if ($existing instanceof Entry) {

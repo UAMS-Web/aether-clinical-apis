@@ -78,7 +78,7 @@ composer require --dev pestphp/pest pestphp/pest-plugin-laravel
 vendor/bin/pest vendor/uams-web/aether-clinical-apis/tests/Feature/
 ```
 
-`HostRegistersAddonTest` asserts that the host lists the add-on and registers its service provider. A test that saves collections or entries extends `tests/Feature/Support/HostStacheTestCase.php`. It gives each test a throwaway Stache root, blueprint directory and in-memory cache, and a stand-in for each host fieldset the add-on blueprints reference that the host lacks (`UAMS-Web/uams-statamic` keeps fieldsets such as `uamsweb_schema` in its own `resources/fieldsets`). A host does not autoload a dependency's `autoload-dev`, so a test loads the support files it uses with `require_once`, as `tests/Feature/FindADoc/ProviderApiTest.php` does.
+`HostRegistersAddonTest` asserts that the host lists the add-on and registers its service provider. A test that saves collections or entries extends `tests/Feature/Support/HostStacheTestCase.php`. It gives each test a throwaway Stache root, blueprint directory and in-memory cache, and a stand-in for each host fieldset the add-on blueprints reference that the host lacks (`UAMS-Web/uams-statamic` defines several of them, such as its schema fieldset, in its own resources, and no add-on ships them). A host does not autoload a dependency's `autoload-dev`, so a test loads the support files it uses with `require_once`, as `tests/Feature/FindADoc/ProviderApiTest.php` does.
 
 Add a host-bound test for each behavior only a host exercises. The `host-only-behavior-needs-a-host-run` rule says when a run is required, and the `host-app-tests` skill covers claiming a slot and reading results.
 

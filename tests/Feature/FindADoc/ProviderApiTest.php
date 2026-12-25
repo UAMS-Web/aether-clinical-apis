@@ -228,7 +228,7 @@ it('never exposes people PII in the provider payload', function (): void {
     expect($mccoyPayload)->not->toHaveKeys(['epic_ser_id', 'uams_workday_id', 'email', 'telephone']);
 })->skip(
     fn (): bool => ! hostFadApiAddonServesProviders(),
-    'Another add-on serves /api/v1/find-a-doc/providers in this host, so the payload is not this add-on\'s (UAMS-Web/aether-clinical#307).',
+    "Another add-on serves /api/v1/find-a-doc/providers in this host, so the payload is not this add-on's (UAMS-Web/aether-clinical#307).",
 );
 
 it('emits the provider display fields from the shared computed values', function (): void {
