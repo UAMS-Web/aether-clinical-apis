@@ -245,14 +245,14 @@ Excluded, because no public page shows them:
 
 | Field | Where it is read instead | Denied key |
 | --- | --- | --- |
-| Contact details: email, telephone, fax, mobile, SMS (`physician_contact_information`) | an unregistered Doximity template and an admin-only export (`templates/doximity-list.php`, `includes/class.fad-gmb-doximity-export.php`) | `email`, `telephone`, `fax` |
+| Contact details: email, telephone, fax, mobile, SMS (`physician_contact_information`) | a directory-export template that is not registered, and an export that needs `manage_options` | `email`, `telephone`, `fax` |
 | Epic SER id (`physician_pid`) | an unregistered MyChart template and an admin-only export | `epic_ser_id` |
 | Workday ids (`physician_workday_*`) | admin validation only (`includes/class.fad-acf-identifiers.php`) | `uams_workday_id`, `workday_universal_id`, `workday_employee_id`, `workday_contingent_worker_id`, `workday_student_id` |
 | Hometown, death, human-resources and separation fields | not read: the `v1` payload does not name them | none |
 
 `pronouns` stays in `v1`: WordPress stores no pronouns field (it derives one from gender), and the `people` entry stores them as entered.
 
-**Why.** The rule given on 2026-12-24: anything publicly exposed on the provider or people profile, or as a provider-list facet, is not excluded. The earlier exclusion came from a general no-personal-data rule that never listed fields. Matching a suffix after an underscore catches the WordPress-style prefixed names without denying a longer word that only ends in a denied name (`reemail`).
+**Why.** The rule given on 2026-12-24: anything publicly exposed on the provider or people profile, or as a provider-list facet, is not excluded. The earlier exclusion came from a general no-personal-data rule that never listed fields. Matching a suffix after an underscore catches the WordPress-style prefixed names without denying a longer word that only ends in a denied name (`voicemail`).
 
 **Rejected.** Adding every public field to `v1` in this change: each needs its own mapping and tests, and none is read by the app from `v1` yet; #52 carries them. Matching any key that contains a denied name, which would deny unrelated keys such as `emails_sent`.
 

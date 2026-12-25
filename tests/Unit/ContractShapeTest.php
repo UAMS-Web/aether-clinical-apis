@@ -114,7 +114,7 @@ it('names a key that ends in a denied name after an underscore, in any case', fu
 });
 
 it('finds no denied key where a denied name is only a value, a prefix, or ends a name without an underscore', function (): void {
-    expect(ContractShape::deniedPaths(['field' => 'email', 'emails_sent' => 1, 'list' => ['email', 'fax'], 'fax_note' => 'x', 'reemail' => 1, 'n' => 5]))->toBe([])
+    expect(ContractShape::deniedPaths(['field' => 'email', 'emails_sent' => 1, 'list' => ['email', 'fax'], 'fax_note' => 'x', 'voicemail' => 1, 'n' => 5]))->toBe([])
         ->and(ContractShape::deniedPaths('email'))->toBe([]);
 });
 
