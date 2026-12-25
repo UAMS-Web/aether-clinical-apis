@@ -132,6 +132,22 @@ function hostFadApiPerson(string $slug, string $first, string $last, array $fiel
 }
 
 /**
+ * Whether this add-on, rather than another, answers the provider index route.
+ *
+ * `uams-web/aether-clinical` up to v0.18.0 registers its own controllers on
+ * the same `/api/v1/find-a-doc/providers` paths, and they win, so in a host
+ * that installs it every route test here exercises that add-on's payload, not
+ * this one's. Removing them is UAMS-Web/aether-clinical#307. The allow-list
+ * test, whose keys only this add-on serves, is skipped while that holds.
+ */
+function hostFadApiAddonServesProviders(): bool
+{
+    $route = app('router')->getRoutes()->match(request()->create('/api/v1/find-a-doc/providers'));
+
+    return str_starts_with((string) $route->getActionName(), 'UAMSWeb\\Aether\\ClinicalApis\\');
+}
+
+/**
  * Build the standard cast: an eligible provider carrying PII + clinical fields, an
  * ineligible resident, and an actively-separated (not searchable) provider.
  *
@@ -210,7 +226,10 @@ it('never exposes people PII in the provider payload', function (): void {
         'specialties', 'service_line', 'pronouns', 'gender', 'npi', 'appointments', 'is_resident', 'portrait',
     ]);
     expect($mccoyPayload)->not->toHaveKeys(['epic_ser_id', 'uams_workday_id', 'email', 'telephone']);
-});
+})->skip(
+    fn (): bool => ! hostFadApiAddonServesProviders(),
+    'Another add-on serves /api/v1/find-a-doc/providers in this host, so the payload is not this add-on\'s (UAMS-Web/aether-clinical#307).',
+);
 
 it('emits the provider display fields from the shared computed values', function (): void {
     hostFadApiCast();
