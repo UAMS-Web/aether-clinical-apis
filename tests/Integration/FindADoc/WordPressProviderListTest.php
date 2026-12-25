@@ -19,6 +19,7 @@ use UAMSWeb\Aether\ClinicalApis\FindADoc\WordPress\WordPressProviderPosts;
 use UAMSWeb\Aether\ClinicalApis\FindADoc\WordPress\WordPressProviderShowEndpoint;
 use UAMSWeb\Aether\ClinicalApis\Http\EndpointCacheGeneration;
 use UAMSWeb\Aether\ClinicalApis\Http\EndpointCacheKey;
+use UAMSWeb\Aether\ClinicalApis\Http\EndpointCacheRoot;
 use UAMSWeb\Aether\ClinicalApis\ServiceProvider;
 use UAMSWeb\Aether\ClinicalApis\Tests\TestCase;
 
@@ -229,6 +230,7 @@ it('builds the list when the index is not registered, without keeping it', funct
         Cache::store(),
         app(EndpointCacheGeneration::class),
         config(),
+        new EndpointCacheRoot,
     );
 
     expect(array_column($posts->all(), 'id'))->toBe([5]);

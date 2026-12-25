@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 use Statamic\Facades\Collection as CollectionFacade;
 use UAMSWeb\Aether\ClinicalApis\FindADoc\WordPress\WordPressProviderPosts;
-use UAMSWeb\Aether\ClinicalApis\Http\EndpointCacheKey;
+use UAMSWeb\Aether\ClinicalApis\Http\EndpointCacheRoot;
 use UAMSWeb\Aether\ClinicalApis\Http\EndpointDispatcher;
 
-covers(EndpointCacheKey::class, EndpointDispatcher::class, WordPressProviderPosts::class);
+covers(EndpointCacheRoot::class, EndpointDispatcher::class, WordPressProviderPosts::class);
 
 /**
  * Cached provider payloads hold the links of the host each request named
@@ -39,8 +39,9 @@ it('serves each host the links of its own host, whichever host filled the cache'
     'the WordPress provider' => ['/wp-json/wp/v2/provider/4242', 'link'],
 ]);
 
-it('keys the cache on the root URL Statamic builds links on', function (): void {
+it('reads the root URL Statamic builds links on, or the one a resolver gives', function (): void {
     $this->get('http://a.test/api/v1/find-a-doc/providers');
 
-    expect(EndpointCacheKey::requestRoot())->toBe('http://a.test');
+    expect((new EndpointCacheRoot)->current())->toBe('http://a.test')
+        ->and(new EndpointCacheRoot(fn (): string => 'https://given.test')->current())->toBe('https://given.test');
 });

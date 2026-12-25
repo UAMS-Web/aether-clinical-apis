@@ -13,6 +13,7 @@ use UAMSWeb\Aether\ClinicalApis\FindADoc\FindADocEndpoints;
 use UAMSWeb\Aether\ClinicalApis\FindADoc\FindADocProviderRepository;
 use UAMSWeb\Aether\ClinicalApis\Http\EndpointCacheGeneration;
 use UAMSWeb\Aether\ClinicalApis\Http\EndpointCacheKey;
+use UAMSWeb\Aether\ClinicalApis\Http\EndpointCacheRoot;
 
 /**
  * Every exposable provider's WordPress post object, newest first, as both
@@ -42,6 +43,7 @@ final class WordPressProviderPosts
         private readonly Cache $cache,
         private readonly EndpointCacheGeneration $generation,
         private readonly Config $config,
+        private readonly EndpointCacheRoot $root,
     ) {}
 
     /**
@@ -61,7 +63,7 @@ final class WordPressProviderPosts
         // The index endpoint caches nothing itself, so no key of its own can match this one; the
         // parameter keeps the key apart should the index ever cache its responses
         // @pest-mutate-ignore: RemoveArrayItem
-        $key = EndpointCacheKey::for($definition, ['posts' => 'all'], $this->generation->current($definition), EndpointCacheKey::requestRoot());
+        $key = EndpointCacheKey::for($definition, ['posts' => 'all'], $this->generation->current($definition), $this->root->current());
 
         /** @var list<array<string, mixed>> */
         return $this->cache->remember(
