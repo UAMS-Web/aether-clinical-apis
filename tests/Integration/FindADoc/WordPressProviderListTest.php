@@ -19,6 +19,7 @@ use UAMSWeb\Aether\ClinicalApis\FindADoc\WordPress\WordPressProviderPosts;
 use UAMSWeb\Aether\ClinicalApis\FindADoc\WordPress\WordPressProviderShowEndpoint;
 use UAMSWeb\Aether\ClinicalApis\Http\EndpointCacheGeneration;
 use UAMSWeb\Aether\ClinicalApis\Http\EndpointCacheKey;
+use UAMSWeb\Aether\ClinicalApis\Http\EndpointCacheRoot;
 use UAMSWeb\Aether\ClinicalApis\ServiceProvider;
 use UAMSWeb\Aether\ClinicalApis\Tests\TestCase;
 
@@ -229,6 +230,7 @@ it('builds the list when the index is not registered, without keeping it', funct
         Cache::store(),
         app(EndpointCacheGeneration::class),
         config(),
+        new EndpointCacheRoot,
     );
 
     expect(array_column($posts->all(), 'id'))->toBe([5]);
@@ -242,7 +244,7 @@ it('keeps the list in the store `clinical_apis.cache_store` names', function ():
     expect(wpIds($this))->toBe([5]);
 
     $index = app(ClinicalApiRegistry::class)->find(WordPressProviderEndpoints::INDEX) ?? throw new RuntimeException('The index is not registered.');
-    $key = EndpointCacheKey::for($index, ['posts' => 'all'], app(EndpointCacheGeneration::class)->current($index));
+    $key = EndpointCacheKey::for($index, ['posts' => 'all'], app(EndpointCacheGeneration::class)->current($index), 'http://localhost');
 
     expect(Cache::store('wp_endpoints')->has($key))->toBeTrue()
         ->and(Cache::store('array')->has($key))->toBeFalse();

@@ -79,7 +79,7 @@ function pruningKey(string $id): string
 {
     $definition = app(ClinicalApiRegistry::class)->find('fixture.cached') ?? throw new RuntimeException('The fixture is not registered.');
 
-    return EndpointCacheKey::for($definition, ['id' => $id], app(EndpointCacheGeneration::class)->current($definition));
+    return EndpointCacheKey::for($definition, ['id' => $id], app(EndpointCacheGeneration::class)->current($definition), 'http://localhost');
 }
 
 /**

@@ -212,5 +212,5 @@ function fadApiIndexCacheKey(): string
 {
     $definition = app(ClinicalApiRegistry::class)->find('find-a-doc.providers.index') ?? throw new RuntimeException('The index is not registered.');
 
-    return EndpointCacheKey::for($definition, [], app(EndpointCacheGeneration::class)->current($definition));
+    return EndpointCacheKey::for($definition, [], app(EndpointCacheGeneration::class)->current($definition), 'http://localhost');
 }
