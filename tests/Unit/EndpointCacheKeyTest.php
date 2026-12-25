@@ -25,19 +25,19 @@ function cacheKeyDefinition(string $key = 'items.show', string $version = 'v1', 
     return new EndpointDefinition(key: $key, version: $version, set: $set, path: '{id}', action: EchoController::class);
 }
 
-it('names the set, version and key, then a hash of the generation and one of the parameters', function (): void {
-    expect(EndpointCacheKey::for(cacheKeyDefinition(), ['id' => '1'], 'g1'))
-        ->toBe('clinical_apis:items:v1:items.show:'.hash('xxh128', 'g1').':'.hash('xxh128', '{"id":"1"}'));
+it('names the set, version and key, then a hash of the generation, one of the root URL and one of the parameters', function (): void {
+    expect(EndpointCacheKey::for(cacheKeyDefinition(), ['id' => '1'], 'g1', 'https://a.test'))
+        ->toBe('clinical_apis:items:v1:items.show:'.hash('xxh128', 'g1').':'.hash('xxh128', 'https://a.test').':'.hash('xxh128', '{"id":"1"}'));
 });
 
 it('gives the same key for the same endpoint and parameters in any order', function (): void {
-    expect(EndpointCacheKey::for(cacheKeyDefinition(), ['b' => '2', 'a' => '1'], 'g1'))
-        ->toBe(EndpointCacheKey::for(cacheKeyDefinition(), ['a' => '1', 'b' => '2'], 'g1'));
+    expect(EndpointCacheKey::for(cacheKeyDefinition(), ['b' => '2', 'a' => '1'], 'g1', 'https://a.test'))
+        ->toBe(EndpointCacheKey::for(cacheKeyDefinition(), ['a' => '1', 'b' => '2'], 'g1', 'https://a.test'));
 });
 
-it('gives a different key when one part differs', function (EndpointDefinition $definition, array $parameters, string $generation = ''): void {
-    expect(EndpointCacheKey::for($definition, $parameters, $generation))
-        ->not->toBe(EndpointCacheKey::for(cacheKeyDefinition(), ['id' => '1'], ''));
+it('gives a different key when one part differs', function (EndpointDefinition $definition, array $parameters, string $generation = '', string $root = 'https://a.test'): void {
+    expect(EndpointCacheKey::for($definition, $parameters, $generation, $root))
+        ->not->toBe(EndpointCacheKey::for(cacheKeyDefinition(), ['id' => '1'], '', 'https://a.test'));
 })->with([
     'version' => fn (): array => [cacheKeyDefinition(version: 'v2'), ['id' => '1']],
     'set' => fn (): array => [cacheKeyDefinition(set: 'other'), ['id' => '1']],
@@ -46,4 +46,5 @@ it('gives a different key when one part differs', function (EndpointDefinition $
     'parameter name' => fn (): array => [cacheKeyDefinition(), ['slug' => '1']],
     'no parameters' => fn (): array => [cacheKeyDefinition(), []],
     'generation' => fn (): array => [cacheKeyDefinition(), ['id' => '1'], 'g2'],
+    'root URL' => fn (): array => [cacheKeyDefinition(), ['id' => '1'], '', 'https://b.test'],
 ]);

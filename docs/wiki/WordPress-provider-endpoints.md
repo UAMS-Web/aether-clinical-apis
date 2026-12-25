@@ -22,7 +22,7 @@ Every response the handlers answer carries `Content-Type: application/json; char
 
 **Ids.** A provider, location, condition, treatment or area of expertise imported from WordPress keeps the post id WordPress gave it (`wordpress_source.id`). One made in Statamic gets an id derived from its entry id: 1,000,000,000,000 plus the first 40 bits of the SHA-1 of the entry id, above any WordPress id and below 2^53, so a JavaScript client reads it exactly.
 
-**Caching.** The whole list is built once and kept for `find_a_doc_api.index_cache_ttl` seconds under the index's cache key, and both endpoints read it. Both watch `people`, `clinical_locations` and `clinical_specializations`, so a saved entry in any of them rebuilds the list on the next request.
+**Caching.** The whole list is built once and kept for `find_a_doc_api.index_cache_ttl` seconds under the index's cache key, and both endpoints read it. Both watch `people`, `clinical_locations` and `clinical_specializations`, so a saved entry in any of them rebuilds the list on the next request. The list is kept once for each host a request names, and its links are on that host (see [caching](Reference.md#responses)).
 
 ## The post object
 

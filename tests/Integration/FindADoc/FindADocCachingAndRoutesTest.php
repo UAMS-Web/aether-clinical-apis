@@ -108,7 +108,7 @@ it('does not cache the show', function (): void {
     // A change to the provider shows at once
     fadApiPerson('prov-mccoy', 'leonard-mccoy', 'Leonard', 'McCoy', ['pronouns' => 'they-them']);
 
-    expect(Cache::has(EndpointCacheKey::for($show, ['provider' => 'prov-mccoy'], app(EndpointCacheGeneration::class)->current($show))))->toBeFalse()
+    expect(Cache::has(EndpointCacheKey::for($show, ['provider' => 'prov-mccoy'], app(EndpointCacheGeneration::class)->current($show), 'http://localhost')))->toBeFalse()
         ->and(fadApiBody($this, '/api/v1/find-a-doc/providers/prov-mccoy'))->not->toBe($first)->toContain('"pronouns":"they-them"');
 });
 

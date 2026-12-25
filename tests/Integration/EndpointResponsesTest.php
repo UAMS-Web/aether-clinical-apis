@@ -52,7 +52,7 @@ it("stores the data under the endpoint's cache key for its cache time", function
     // Request the cached endpoint, then read the store directly
     $this->get('/api/v1/fixture/cached/a')->assertOk();
     $definition = app(ClinicalApiRegistry::class)->find('fixture.cached') ?? throw new LogicException('The fixture endpoint is not registered.');
-    $key = EndpointCacheKey::for($definition, ['id' => 'a'], app(EndpointCacheGeneration::class)->current($definition));
+    $key = EndpointCacheKey::for($definition, ['id' => 'a'], app(EndpointCacheGeneration::class)->current($definition), 'http://localhost');
 
     expect(Cache::get($key))->toBe(['id' => 'a', 'call' => 1]);
 
