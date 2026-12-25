@@ -42,8 +42,8 @@ it('passes a payload checked against a definition or a declared list', function 
 });
 
 it('fails an undeclared key, naming its path', function (): void {
-    expect(fn () => $this->assertClinicalApiAllowedKeys(['id' => 1, 'locations' => [['city' => 'A', 'fax' => '5']]], ['id', 'locations' => ['city']]))
-        ->toThrow('The clinical API payload holds keys its endpoint does not declare: locations[0].fax.');
+    expect(fn () => $this->assertClinicalApiAllowedKeys(['id' => 1, 'locations' => [['city' => 'A', 'hours' => '5']]], ['id', 'locations' => ['city']]))
+        ->toThrow('The clinical API payload holds keys its endpoint does not declare: locations[0].hours.');
 });
 
 it('fails a denied key at any depth, even one the list declares', function (): void {
