@@ -242,7 +242,7 @@ it('keeps the list in the store `clinical_apis.cache_store` names', function ():
     expect(wpIds($this))->toBe([5]);
 
     $index = app(ClinicalApiRegistry::class)->find(WordPressProviderEndpoints::INDEX) ?? throw new RuntimeException('The index is not registered.');
-    $key = EndpointCacheKey::for($index, ['posts' => 'all'], app(EndpointCacheGeneration::class)->current($index));
+    $key = EndpointCacheKey::for($index, ['posts' => 'all'], app(EndpointCacheGeneration::class)->current($index), 'http://localhost');
 
     expect(Cache::store('wp_endpoints')->has($key))->toBeTrue()
         ->and(Cache::store('array')->has($key))->toBeFalse();

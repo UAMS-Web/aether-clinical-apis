@@ -23,7 +23,7 @@ Each provider is one object. The index answers a list of them as `data`; the sho
 | --- | --- | --- |
 | `id` | string | The `people` entry's id, which the show takes as `{provider}`. |
 | `slug` | string or null | The entry's slug. |
-| `url` | string or null | The public profile's absolute URL. |
+| `url` | string or null | The public profile's absolute URL, on the host the request named when the site's URL is relative (see [caching](Reference.md#responses)). |
 | `name.full` | string or null | The display name, as the public profile renders it. |
 | `name.full_with_credentials` | string or null | The display name followed by the credentials. |
 | `name.short_with_prefix` | string or null | The short name with its prefix, such as `Dr. Doe`. |

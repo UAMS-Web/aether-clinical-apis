@@ -210,3 +210,13 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 **Rejected.** Leaving the two keys out, which breaks the app's gender filter and ratings. Adding them to `v1` in the same change, which is #45's decision.
 
 **Companion.** None.
+
+## 2026-12-24: Cached responses are keyed on the request's root URL, not built from `app.url` (#46)
+
+**Decision.** `EndpointCacheKey::for()` takes the root URL Statamic builds the request's absolute links on (`URL::makeAbsolute('/')`), so each host a request names gets its own cached copy, with links on that host. Links are not rebuilt from `app.url`.
+
+**Why.** The host application decided in `UAMS-Web/uams-statamic-archive#2873` that it refuses unknown hosts and that links then follow the requested address; its `TrustHosts` middleware does both, and it serves more than one domain. Keying on the root keeps that behavior through the cache, so the first request after a clear no longer decides the host every client sees. The host's trusted hosts bound how many copies a response can have.
+
+**Rejected.** Building every cached link from `app.url`: it would hand clients of the site's other domains links on the main domain, against the host's recorded decision.
+
+**Companion.** None.

@@ -82,7 +82,7 @@ final class EndpointDispatcher
             // zero or less, so the lower bound of this comparison is an equivalent mutant
             // @pest-mutate-ignore: GreaterToGreaterOrEqual, DecrementInteger
             $data = $ttl > 0
-                ? $this->cache->remember(EndpointCacheKey::for($definition, $route->originalParameters(), $this->generation->current($definition)), $ttl, $build)
+                ? $this->cache->remember(EndpointCacheKey::for($definition, $route->originalParameters(), $this->generation->current($definition), EndpointCacheKey::requestRoot()), $ttl, $build)
                 : $build();
         } catch (EndpointAnswered $endpointAnswered) {
             return $this->markDeprecation($endpointAnswered->response, $definition);
