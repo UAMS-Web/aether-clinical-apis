@@ -506,5 +506,4 @@ final class WordPressProviderMeta
 
         return $linked;
     }
-
 }

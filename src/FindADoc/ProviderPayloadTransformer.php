@@ -138,13 +138,13 @@ final class ProviderPayloadTransformer
      * The published entries a relationship names, in stored order.
      *
      * @param  mixed  $value  The stored entry ids.
-     * @return list<array{id: string, slug: ?string, title: ?string, url: ?string}> Each entry's id, slug, title and URL.
+     * @return list<array{id: ?string, slug: ?string, title: ?string, url: ?string}> Each entry's id, slug, title and URL.
      */
     private function linked(mixed $value): array
     {
         return array_map(
             fn (Entry $entry): array => [
-                'id' => (string) $entry->id(),
+                'id' => $this->str($entry->id()),
                 'slug' => $this->str($entry->slug()),
                 'title' => $this->str($entry->get('title')),
                 'url' => $this->str($entry->absoluteUrl()),

@@ -43,6 +43,16 @@ function profileFields(EntryInstance $person): array
     ]));
 }
 
+/**
+ * `appointments.eligible` for the fully filled provider with the given fields changed.
+ *
+ * @param  array<string, mixed>  $fields
+ */
+function profileEligible(array $fields): mixed
+{
+    return mustBeArray(profileFields(wpChapel($fields))['appointments'], 'appointments')['eligible'];
+}
+
 it('serves every public profile field of a provider with every field filled', function (): void {
     $composed = RoleTitleValue::composeFromMixed(['mode' => 'structured', 'configuration' => 'faculty', 'role' => 'professor']);
 
@@ -133,27 +143,31 @@ it("serves the standard provider's filled fields, the portal and its website inc
     wpCast();
 
     $fields = profileFields(wpMccoy());
+    $appointments = mustBeArray($fields['appointments'], 'appointments');
+    $titles = fn (string $key): array => array_column(mustBeArray($fields[$key], $key), 'title');
 
     expect($fields['portal'])->toBe(['name' => 'MyChart', 'url' => 'https://mychart.example.org'])
-        ->and($fields['appointments']['eligible'])->toBeTrue()
-        ->and($fields['appointments']['second_opinion'])->toBeTrue()
+        ->and($appointments['eligible'])->toBeTrue()
+        ->and($appointments['second_opinion'])->toBeTrue()
         ->and($fields['media'])->toBe(['video_url' => 'https://www.youtube.com/watch?v=x', 'podcast_guest_name' => "Leonard 'Bones' McCoy"])
         ->and($fields['languages'])->toBe([['code' => 'en', 'name' => 'English'], ['code' => 'es', 'name' => 'Spanish, Castilian']])
-        ->and(array_column($fields['conditions'], 'title'))->toBe(['Bradycardia', 'Arrhythmia'])
-        ->and(array_column($fields['treatments'], 'title'))->toBe(['Ablation'])
-        ->and(array_column($fields['expertise'], 'title'))->toBe(['Electrophysiology'])
-        ->and(array_column($fields['locations'], 'id'))->toBe(['loc-heart', fadApiLocationId()]);
+        ->and($titles('conditions'))->toBe(['Bradycardia', 'Arrhythmia'])
+        ->and($titles('treatments'))->toBe(['Ablation'])
+        ->and($titles('expertise'))->toBe(['Electrophysiology'])
+        ->and(array_column(mustBeArray($fields['locations'], 'locations'), 'id'))->toBe(['loc-heart', fadApiLocationId()]);
 });
 
 it('closes appointments to a resident, whatever is stored', function (): void {
-    expect(profileFields(wpChapel(['trainee_type' => 'resident', 'appointments_query' => true]))['appointments']['eligible'])->toBeFalse()
-        ->and(profileFields(wpChapel(['appointments_query' => true]))['appointments']['eligible'])->toBeTrue();
+    expect(profileEligible(['trainee_type' => 'resident', 'appointments_query' => true]))->toBeFalse()
+        ->and(profileEligible(['appointments_query' => true]))->toBeTrue();
 });
 
 it('leaves out an unpublished or "Editors Only" linked entry', function (): void {
     $draft = wpEntry('clinical_conditions', 'cond-draft', ['title' => 'Draft']);
     $hidden = wpEntry('clinical_conditions', 'cond-hidden', ['title' => 'Hidden', 'editors_only' => true]);
-    wpFind($draft)->published(false)->saveQuietly();
+    $unpublished = wpFind($draft);
+    $unpublished->published(false);
+    $unpublished->saveQuietly();
 
     expect(profileFields(wpChapel(['conditions' => [$draft, $hidden, wpEntry('clinical_conditions', 'cond-live', ['title' => 'Live'])]]))['conditions'])
         ->toBe([['id' => 'cond-live', 'slug' => 'cond-live', 'title' => 'Live', 'url' => null]]);
