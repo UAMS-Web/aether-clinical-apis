@@ -21,9 +21,23 @@ final class ContractShape
     /**
      * Key names no registered endpoint's payload may hold at any depth, compared without regard to case.
      *
+     * A key is denied when its name is one of these or ends in one after an underscore, so
+     * `physician_email` is denied as `email` is. Each is a field no public page shows: the
+     * contact fields and the Epic and Workday identifiers (`docs/DECISIONS.md`, #45).
+     *
      * @var list<string>
      */
-    public const array DENIED_KEYS = ['npi', 'email', 'telephone', 'epic_ser_id', 'uams_workday_id', 'gender'];
+    public const array DENIED_KEYS = [
+        'email',
+        'telephone',
+        'fax',
+        'epic_ser_id',
+        'uams_workday_id',
+        'workday_universal_id',
+        'workday_employee_id',
+        'workday_contingent_worker_id',
+        'workday_student_id',
+    ];
 
     /**
      * The paths of the keys a payload holds that the tree does not declare.
@@ -87,10 +101,7 @@ final class ContractShape
         $found = [];
         foreach (self::properties($payload) ?? [] as $name => $value) {
             $child = self::child($path, (string) $name);
-            // No denied name is a numeric string, so a loose comparison matches exactly what a strict one
-            // does: the strict flag's mutant is equivalent
-            // @pest-mutate-ignore: TrueToFalse
-            if (\in_array(strtolower((string) $name), self::DENIED_KEYS, true)) {
+            if (self::isDenied((string) $name)) {
                 $found[] = $child;
             }
 
@@ -98,6 +109,24 @@ final class ContractShape
         }
 
         return $found;
+    }
+
+    /**
+     * Whether a key name is denied: one of `DENIED_KEYS`, or one of them after an underscore.
+     *
+     * @param  string  $name  The key name.
+     * @return bool Whether no endpoint may return it.
+     */
+    private static function isDenied(string $name): bool
+    {
+        $name = strtolower($name);
+        foreach (self::DENIED_KEYS as $denied) {
+            if ($name === $denied || str_ends_with($name, '_'.$denied)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

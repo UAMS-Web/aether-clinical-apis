@@ -58,7 +58,7 @@ it('serves the index and show payloads byte for byte as the golden fixtures', fu
         ->and(fadApiBody($this, '/api/v1/find-a-doc/providers/prov-mccoy'))->toBe(trim((string) file_get_contents($fixtures.'/show.json')));
 });
 
-it('emits exactly the allow-listed keys and none of the private fields', function (): void {
+it('emits exactly the allow-listed keys, the public NPI and gender, and none of the private fields', function (): void {
     fadApiCast();
 
     $body = fadApiBody($this, '/api/v1/find-a-doc/providers');
@@ -67,14 +67,16 @@ it('emits exactly the allow-listed keys and none of the private fields', functio
 
     expect(array_keys($provider))->toBe([
         'id', 'slug', 'url', 'name', 'credentials', 'clinical_title',
-        'specialties', 'service_line', 'pronouns', 'appointments', 'is_resident', 'portrait',
+        'specialties', 'service_line', 'pronouns', 'gender', 'npi', 'appointments', 'is_resident', 'portrait',
     ])
+        ->and($provider['npi'])->toBe('1234567890')
+        ->and($provider['gender'])->toBe('Male')
         ->and(array_keys(mustBeArray($provider['name'], 'name')))->toBe(['full', 'full_with_credentials', 'short_with_prefix', 'prefix'])
         ->and(array_keys(mustBeArray($provider['appointments'], 'appointments')))->toBe(['accepting_new_patients', 'referral_required'])
         ->and(array_keys(mustBeArray($provider['portrait'], 'portrait')))->toBe(['headshot', 'wide'])
-        ->and($provider)->not->toHaveKeys(['npi', 'epic_ser_id', 'uams_workday_id', 'email', 'telephone', 'gender']);
+        ->and($provider)->not->toHaveKeys(['epic_ser_id', 'uams_workday_id', 'email', 'telephone', 'fax']);
 
-    foreach (['1234567890', 'EPIC-42', 'WD-7', 'mccoy@uams.edu', '501-555-0100', 'Male'] as $private) {
+    foreach (['EPIC-42', 'WD-7', 'mccoy@uams.edu', '501-555-0100'] as $private) {
         expect($body)->not->toContain($private);
     }
 });

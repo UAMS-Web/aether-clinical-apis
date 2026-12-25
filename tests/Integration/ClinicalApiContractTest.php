@@ -49,8 +49,8 @@ it('fails an undeclared key, naming its path', function (): void {
 it('fails a denied key at any depth, even one the list declares', function (): void {
     expect(fn () => $this->assertClinicalApiAllowedKeys(['id' => 1, 'contact' => ['email' => 'x@example.test']], ['id', 'contact' => ['email']]))
         ->toThrow('The clinical API payload holds keys no endpoint may return: contact.email.')
-        ->and(fn () => $this->assertClinicalApiNoDeniedKeys([['Gender' => 'x']]))
-        ->toThrow('The clinical API payload holds keys no endpoint may return: [0].Gender.');
+        ->and(fn () => $this->assertClinicalApiNoDeniedKeys([['Fax' => 'x']]))
+        ->toThrow('The clinical API payload holds keys no endpoint may return: [0].Fax.');
 });
 
 it('fails an endpoint that declares no allowed keys, and a key no endpoint is registered under', function (): void {
@@ -115,8 +115,8 @@ it('fails, saying so, when a missing snapshot cannot be written', function (): v
 });
 
 it('fails a snapshot for a denied key before comparing shapes', function (): void {
-    expect(fn () => $this->assertClinicalApiMatchesSnapshot(['npi' => '1'], $this->snapshotDirectory.'/never.json'))
-        ->toThrow('The clinical API payload holds keys no endpoint may return: npi.')
+    expect(fn () => $this->assertClinicalApiMatchesSnapshot(['epic_ser_id' => '1'], $this->snapshotDirectory.'/never.json'))
+        ->toThrow('The clinical API payload holds keys no endpoint may return: epic_ser_id.')
         ->and(is_file($this->snapshotDirectory.'/never.json'))->toBeFalse();
 });
 

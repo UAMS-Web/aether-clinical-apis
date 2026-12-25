@@ -192,6 +192,7 @@ it('builds the full allow-listed payload from a filled-in person', function (): 
         'portrait' => 'portraits/mccoy-3x4.jpg',
         'portrait_wide' => 'portraits/mccoy-16x9.jpg',
         'npi' => '1234567890',
+        'gender' => 'Female',
     ]);
 
     expect(payloadTransformerTransformer()->toArray($person))->toBe([
@@ -209,6 +210,8 @@ it('builds the full allow-listed payload from a filled-in person', function (): 
         'specialties' => ['cardiology', 'thoracic-surgery'],
         'service_line' => ['heart', 'lungs'],
         'pronouns' => 'he-him',
+        'gender' => 'Female',
+        'npi' => '1234567890',
         'appointments' => [
             'accepting_new_patients' => true,
             'referral_required' => true,
@@ -240,6 +243,8 @@ it('emits null or empty values for a person with nothing filled in', function ()
         'specialties' => [],
         'service_line' => [],
         'pronouns' => null,
+        'gender' => null,
+        'npi' => null,
         'appointments' => [
             'accepting_new_patients' => false,
             'referral_required' => false,
@@ -251,6 +256,27 @@ it('emits null or empty values for a person with nothing filled in', function ()
         ],
     ]);
 });
+
+it('emits the stored NPI as its digits, whether YAML loaded it as a string or an integer', function (mixed $stored, ?string $expected): void {
+    $payload = payloadTransformerTransformer()->toArray(payloadTransformerPerson('npi-'.md5(var_export($stored, true)), ['npi' => $stored]));
+
+    expect($payload['npi'])->toBe($expected);
+})->with([
+    'a string' => ['1234567890', '1234567890'],
+    'an integer' => [1234567890, '1234567890'],
+    'an empty string' => ['', null],
+    'a list' => [['1234567890'], null],
+]);
+
+it('emits the stored gender, or null when none is a string', function (mixed $stored, ?string $expected): void {
+    $payload = payloadTransformerTransformer()->toArray(payloadTransformerPerson('gender-'.md5(var_export($stored, true)), ['gender' => $stored]));
+
+    expect($payload['gender'])->toBe($expected);
+})->with([
+    'a value' => ['Other', 'Other'],
+    'an empty string' => ['', null],
+    'an integer' => [1, null],
+]);
 
 it('emits null for a name whose text is not a string', function (): void {
     $payload = payloadTransformerTransformer(['full' => 42, 'with_credentials' => ['x'], 'short' => true, 'prefix' => 1.5])
