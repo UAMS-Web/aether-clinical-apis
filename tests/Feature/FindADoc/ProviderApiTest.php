@@ -22,8 +22,9 @@ use function Pest\Laravel\getJson;
  *   1. Only eligible + searchable providers are exposed: an ineligible (resident)
  *      or a not-searchable (actively separated) person is absent from the index
  *      and 404s on show, so the API can't reach a provider the site would hide.
- *   2. The payload is an allow-list: PII set on the entry (`npi`, `email`,
- *      `telephone`, `epic_ser_id`, `uams_workday_id`, `gender`) never appears.
+ *   2. The payload is an allow-list: a private field set on the entry (`email`,
+ *      `telephone`, `epic_ser_id`, `uams_workday_id`) never appears; the public
+ *      `npi` and `gender` do (#45).
  *
  * Host-bound: it uses the host's `Tests\Support` classes, so it runs only from the root of a
  * host that installs this add-on, as `docs/DEVELOPMENT.md` describes. Ported from the host's
@@ -186,8 +187,7 @@ it('never exposes people PII in the provider payload', function (): void {
     // No PII value survives anywhere in the serialized body.
     $body = (string) $response->getContent();
     expect($body)
-        ->not->toContain('1234567890')                  // npi
-        ->and($body)->not->toContain('EPIC-42')         // epic_ser_id
+        ->not->toContain('EPIC-42')                     // epic_ser_id
         ->and($body)->not->toContain('WD-7')            // uams_workday_id
         ->and($body)->not->toContain('mccoy@uams.edu')  // email
         ->and($body)->not->toContain('501-555-0100');   // telephone
@@ -200,9 +200,9 @@ it('never exposes people PII in the provider payload', function (): void {
     expect($mccoyPayload)->not->toBeNull();
     expect(array_keys($mccoyPayload))->toEqualCanonicalizing([
         'id', 'slug', 'url', 'name', 'credentials', 'clinical_title',
-        'specialties', 'service_line', 'pronouns', 'appointments', 'is_resident', 'portrait',
+        'specialties', 'service_line', 'pronouns', 'gender', 'npi', 'appointments', 'is_resident', 'portrait',
     ]);
-    expect($mccoyPayload)->not->toHaveKeys(['npi', 'epic_ser_id', 'uams_workday_id', 'email', 'telephone', 'gender']);
+    expect($mccoyPayload)->not->toHaveKeys(['epic_ser_id', 'uams_workday_id', 'email', 'telephone']);
 });
 
 it('emits the provider display fields from the shared computed values', function (): void {

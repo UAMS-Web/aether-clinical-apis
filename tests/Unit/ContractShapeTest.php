@@ -90,31 +90,47 @@ it('names every key of an object when no tree is given', function (): void {
 
 it('names a denied key at any depth, in any case and in any list element', function (): void {
     $payload = [
-        [...contractProvider(), 'NPI' => '123'],
+        [...contractProvider(), 'FAX' => '123'],
         [
             ...contractProvider(),
             'locations' => [['name' => 'Main', 'Telephone' => '501']],
-            'portrait' => ['email' => 'x@example.test', 'meta' => ['uams_workday_id' => 'W1', 'epic_ser_id' => 'E1', 'gender' => 'x']],
+            'portrait' => ['email' => 'x@example.test', 'meta' => ['uams_workday_id' => 'W1', 'epic_ser_id' => 'E1', 'workday_student_id' => 'S1']],
         ],
     ];
 
     expect(ContractShape::deniedPaths($payload))->toBe([
-        '[0].NPI',
+        '[0].FAX',
         '[1].locations[0].Telephone',
         '[1].portrait.email',
         '[1].portrait.meta.uams_workday_id',
         '[1].portrait.meta.epic_ser_id',
-        '[1].portrait.meta.gender',
+        '[1].portrait.meta.workday_student_id',
     ]);
 });
 
-it('finds no denied key where a denied name is only a value or part of a longer name', function (): void {
-    expect(ContractShape::deniedPaths(['field' => 'email', 'emails_sent' => 1, 'list' => ['npi', 'gender'], 'n' => 5]))->toBe([])
-        ->and(ContractShape::deniedPaths('npi'))->toBe([]);
+it('names a key that ends in a denied name after an underscore, in any case', function (): void {
+    expect(ContractShape::deniedPaths(['physician_email' => 'x', 'meta' => ['Provider_FAX' => '5', 'location_telephone' => '1']]))
+        ->toBe(['physician_email', 'meta.Provider_FAX', 'meta.location_telephone']);
 });
 
-it('denies exactly the key names #10 lists', function (): void {
-    expect(ContractShape::DENIED_KEYS)->toBe(['npi', 'email', 'telephone', 'epic_ser_id', 'uams_workday_id', 'gender']);
+it('finds no denied key where a denied name is only a value, a prefix, or ends a name without an underscore', function (): void {
+    expect(ContractShape::deniedPaths(['field' => 'email', 'emails_sent' => 1, 'list' => ['email', 'fax'], 'fax_note' => 'x', 'voicemail' => 1, 'n' => 5]))->toBe([])
+        ->and(ContractShape::deniedPaths('email'))->toBe([]);
+});
+
+it('serves the NPI and gender, which the public site shows, and denies the fields it does not (#45)', function (): void {
+    expect(ContractShape::DENIED_KEYS)->toBe([
+        'email',
+        'telephone',
+        'fax',
+        'epic_ser_id',
+        'uams_workday_id',
+        'workday_universal_id',
+        'workday_employee_id',
+        'workday_contingent_worker_id',
+        'workday_student_id',
+    ])
+        ->and(ContractShape::deniedPaths(['npi' => '1', 'gender' => 'Female', 'physician_npi' => '1', 'physician_gender' => 'female']))->toBe([]);
 });
 
 it('gives each value its type, sorts object keys, and gives a list one merged element shape', function (): void {

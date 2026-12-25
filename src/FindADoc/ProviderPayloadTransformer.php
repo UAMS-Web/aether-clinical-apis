@@ -16,10 +16,11 @@ use UAMSWeb\Aether\People\Support\TraineeType;
  * "UAMS Health" app consumes.
  *
  * The payload is an explicit **allow-list**: it names every emitted field and
- * never spreads the entry, so no `people` PII can leak by construction: not
- * the identifiers (`npi`, `epic_ser_id`, `uams_workday_id`), the contact fields
- * (`email`, `telephone`, `fax`), the HR and separation internals, `gender`, or
- * the hometown and death fields. Display values reuse the same computed name / clinical-title
+ * never spreads the entry, so a field no public page shows cannot leak by
+ * construction: not the Epic and Workday identifiers, the contact fields
+ * (`email`, `telephone`, `fax`), the HR and separation internals, or the
+ * hometown and death fields. The NPI and gender are served because the public
+ * site shows them (`docs/DECISIONS.md`, #45). Display values reuse the same computed name / clinical-title
  * services the public profile renders, so the API and the site never drift.
  */
 final class ProviderPayloadTransformer
@@ -51,6 +52,8 @@ final class ProviderPayloadTransformer
             'specialties' => $this->specialtySlugs($person->get('clinical_specializations')),
             'service_line' => $this->stringList($person->get('service_line')),
             'pronouns' => $this->str($person->get('pronouns')),
+            'gender' => $this->str($person->get('gender')),
+            'npi' => $this->identifier($person->get('npi')),
             'appointments' => [
                 'accepting_new_patients' => $this->truthy($person->get('accepting_patients_query')),
                 'referral_required' => $this->truthy($person->get('referral_required')),
@@ -84,6 +87,19 @@ final class ProviderPayloadTransformer
     private function str(mixed $value): ?string
     {
         return \is_string($value) && $value !== '' ? $value : null;
+    }
+
+    /**
+     * An identifier as a string, or null when none is stored.
+     *
+     * YAML loads a bare ten-digit NPI as an integer, so an integer is kept as its digits.
+     *
+     * @param  mixed  $value  The stored identifier.
+     * @return ?string The identifier.
+     */
+    private function identifier(mixed $value): ?string
+    {
+        return \is_int($value) ? (string) $value : $this->str($value);
     }
 
     /**

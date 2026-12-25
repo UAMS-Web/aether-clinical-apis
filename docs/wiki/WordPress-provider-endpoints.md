@@ -84,6 +84,6 @@ The keys, in WordPress's order. A list WordPress fills only when it has entries 
 
 ## Personal data
 
-Unlike the `v1` set, `provider_meta` carries `physician_npi` and `physician_gender`, because WordPress publishes both and the app reads them: gender filters the public provider list, the NPI fetches the patient-survey ratings, and both are in the public NPPES record. Nothing else the `v1` set leaves out is served: no email, telephone, fax, Epic or Workday id. The contract assertions do not refuse the two keys, since they match key names whole and `physician_npi` is not `npi`; this set's own test pins its shape instead.
+`provider_meta` carries `physician_npi` and `physician_gender`, as the `v1` set carries `npi` and `gender`, because the public site shows both: gender filters the public provider list, and the NPI is on the profile for the patient-survey ratings. Nothing the `v1` set leaves out is served: no email, telephone, fax, Epic or Workday id. The contract assertions refuse those under a prefix too, so a `physician_email` key would fail this set's test.
 
 The comparison behind this page, of these keys and types against five providers from WordPress production, is recorded in the pull request that added the set.

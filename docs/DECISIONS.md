@@ -220,3 +220,40 @@ Oldest first, one entry per closed decision, so **a new entry is appended to the
 **Rejected.** Building every cached link from `app.url`: it would hand clients of the site's other domains links on the main domain, against the host's recorded decision.
 
 **Companion.** None.
+
+## 2026-12-24: `v1` serves the NPI and gender; the denylist keeps only fields no public page shows (#45)
+
+**Decision.** A provider field the public UAMS Health site shows is not excluded from the API. `v1` adds `npi` and `gender` (both additive, so `v1` keeps its number under #11). `ContractShape::DENIED_KEYS` drops `npi` and `gender`, adds `fax` and the four Workday ids, and now matches a key that ends in a denied name after an underscore, which closes the gap #44 recorded (`physician_email` is denied as `email` is). The other public fields that `v1` lacks are #52's.
+
+**Inventory.** Read on 2026-12-24 from the plugin that renders the public site, `UAMS-Web/UAMSWP-Find-a-Doc` at `5531bdca6dc43859fbf3aac785a5a4ed916a618d`. A direct fetch of `uamshealth.com` pages is refused (`403`), so each reading cites the template that prints the field. Facet sources live in FacetWP's database settings, so a facet is matched to its field by name.
+
+| Field (WordPress handle) | Where it is public | Source | In `v1` |
+| --- | --- | --- | --- |
+| Name, degree (`physician_first_name`, `_middle_name`, `_last_name`, `_pedigree`, `_degree`) | profile, list card, JSON-LD, REST | `templates/single-physicians/provider-name.php`, `templates/loops/physician-card.php` | `name.*`, `credentials` |
+| Clinical title (`physician_title`) | profile, card, REST | `templates/single-physicians/clinical-titles.php` | `clinical_title` |
+| Gender (`physician_gender`) | list facet `physician_gender`, REST | `templates/archive-physicians.php:37`, `includes/class.fad-rest-provider.php:177` | `gender`, added |
+| NPI (`physician_npi`) | profile `data-npi` attribute (ratings), REST | `templates/single-physicians/locations-ratings-and-schema.php:211`, `includes/class.fad-rest-provider.php:196` | `npi`, added |
+| Accepting new patients, referral required (`physician_accepting_patients`, `_referral_required`) | profile, REST | `templates/single-physicians/jump-links.php` | `appointments.*` |
+| Portrait (`_thumbnail_id`) | profile, card, JSON-LD, REST | `templates/loops/physician-card.php` | `portrait.*` (paths) |
+| Languages, patient types, second opinion, primary care, eligible appointments, portal | profile and facets `physician_language`, `patient_types`, `primary_care`; REST | `templates/archive-physicians.php:32-38`, `jump-links.php` | no: #52 |
+| Biographies, clinical focus, video, podcast | profile, card, REST | `templates/single-physicians/clinical-info.php` | no: #52 |
+| Education, boards, associations, academic appointment, title and biography | profile, REST | `templates/single-physicians/academic-info.php` | no: #52 |
+| Research biography, interests, profile link, publications, PubMed author id | profile, REST | `templates/single-physicians/research-info.php` | no: #52 |
+| Locations, expertise, conditions, treatments, region | profile, card, facets `locations`, `physician_areas_of_expertise`, `conditions`, `treatments_procedures`, `provider_region`; JSON-LD | `templates/archive-physicians.php:33-40`, `locations-and-meta.php` | no: #52 |
+
+Excluded, because no public page shows them:
+
+| Field | Where it is read instead | Denied key |
+| --- | --- | --- |
+| Contact details: email, telephone, fax, mobile, SMS (`physician_contact_information`) | a directory-export template that is not registered, and an export that needs `manage_options` | `email`, `telephone`, `fax` |
+| Epic SER id (`physician_pid`) | an unregistered MyChart template and an admin-only export | `epic_ser_id` |
+| Workday ids (`physician_workday_*`) | admin validation only (`includes/class.fad-acf-identifiers.php`) | `uams_workday_id`, `workday_universal_id`, `workday_employee_id`, `workday_contingent_worker_id`, `workday_student_id` |
+| Hometown, death, human-resources and separation fields | not read: the `v1` payload does not name them | none |
+
+`pronouns` stays in `v1`: WordPress stores no pronouns field (it derives one from gender), and the `people` entry stores them as entered.
+
+**Why.** The rule given on 2026-12-24: anything publicly exposed on the provider or people profile, or as a provider-list facet, is not excluded. The earlier exclusion came from a general no-personal-data rule that never listed fields. Matching a suffix after an underscore catches the WordPress-style prefixed names without denying a longer word that only ends in a denied name (`voicemail`).
+
+**Rejected.** Adding every public field to `v1` in this change: each needs its own mapping and tests, and none is read by the app from `v1` yet; #52 carries them. Matching any key that contains a denied name, which would deny unrelated keys such as `emails_sent`.
+
+**Companion.** None. The app reads the WordPress-shaped set, which already carries both fields.

@@ -9,7 +9,7 @@ The add-on ships one endpoint set, `find-a-doc`, the provider data the UAMS Heal
 
 The index lists the providers in no defined order. A provider localized to several sites appears once: under the origin entry's `id` when the origin is available, otherwise under one available localization's. The show answers that `id`, and also answers an available localization by its own.
 
-A provider is a published `people` entry, not marked "Editors Only", that passes the eligibility rules of `uams-web/aether-clinical` and is searchable by `uams-web/aether-people`'s rules. The payload names every field it emits, so the NPI, email, telephone, worker identifiers and gender never appear.
+A provider is a published `people` entry, not marked "Editors Only", that passes the eligibility rules of `uams-web/aether-clinical` and is searchable by `uams-web/aether-people`'s rules. The payload names every field it emits, so a field no public page shows (email, telephone, fax, the Epic and Workday identifiers) never appears.
 
 Both endpoints watch `people`, `clinical_locations` and `clinical_specializations`, the collections a provider's payload and eligibility read, so a change to an entry in any of them clears the cached index (see [Clearing the cache](Reference.md#responses)).
 
@@ -33,6 +33,8 @@ Each provider is one object. The index answers a list of them as `data`; the sho
 | `specialties` | list of strings | The slugs of the linked `clinical_specializations` entries, in stored order; a link to a missing entry is dropped. |
 | `service_line` | list of strings | The service-line values, in stored order. |
 | `pronouns` | string or null | The pronouns as entered. |
+| `gender` | string or null | The gender as stored: `Female`, `Male` or `Other`. The public provider list filters on it. |
+| `npi` | string or null | The National Provider Identifier, as its digits. The public profile carries it for the patient-survey ratings. |
 | `appointments.accepting_new_patients` | boolean | Whether the provider is accepting new patients. |
 | `appointments.referral_required` | boolean | Whether a referral is required. |
 | `is_resident` | boolean | Whether the trainee type is resident. |
@@ -45,11 +47,11 @@ An empty string is answered as `null`, and a list with no values as `[]`.
 
 The payload names each field it answers and never passes the entry through, so a field added to `people` is not served until this page and the payload both change. Never answered:
 
-- identifiers: the NPI, the Epic SER id and the Workday id;
+- identifiers: the Epic SER id and the Workday ids;
 - contact details: email, telephone and fax;
-- gender, hometown, death fields, and the human-resources and separation fields.
+- hometown, death fields, and the human-resources and separation fields.
 
-The add-on's contract assertions refuse `npi`, `email`, `telephone`, `epic_ser_id`, `uams_workday_id` and `gender` at any depth in any endpoint's payload; see [Contract tests](Reference.md#contract-tests). The temporary [WordPress provider endpoints](WordPress-provider-endpoints.md) carry the NPI and gender, as WordPress does.
+None of these is shown on a public page; the NPI and gender are, so both are served. The inventory of which fields the public site shows is in the decision log (`docs/DECISIONS.md`, #45). The add-on's contract assertions refuse the contact fields and the Epic and Workday ids at any depth in any endpoint's payload, including under a prefix such as `physician_email`; see [Contract tests](Reference.md#contract-tests).
 
 ## Settings
 

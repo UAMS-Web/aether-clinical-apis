@@ -176,13 +176,13 @@ function fadApiCast(): void
         'referral_required' => false,
         'portrait' => 'portraits/mccoy-3x4.jpg',
         'portrait_wide' => 'portraits/mccoy-16x9.jpg',
-        // Private fields that must never leave the API
+        // Public fields (#45), then private fields that must never leave the API
         'npi' => '1234567890',
+        'gender' => 'Male',
         'epic_ser_id' => 'EPIC-42',
         'uams_workday_id' => ['workday_universal_id' => 'WD-7'],
         'email' => 'mccoy@uams.edu',
         'telephone' => '501-555-0100',
-        'gender' => 'Male',
     ]);
 
     fadApiPerson('prov-chekov', 'pavel-chekov', 'Pavel', 'Chekov', ['trainee_type' => 'resident']);

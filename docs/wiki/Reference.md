@@ -161,7 +161,7 @@ allowedKeys: ['id', 'name', 'specialties', 'locations' => ['name', 'city']],
 | Assertion | Fails when |
 | --- | --- |
 | `assertClinicalApiAllowedKeys($response, 'set.key')` | the payload holds a key the endpoint's `allowedKeys` do not declare, naming each path (such as `locations[0].fax`). The second argument may also be a definition or a list in the same form. An endpoint with no `allowedKeys` fails. |
-| `assertClinicalApiNoDeniedKeys($response)` | the payload holds `npi`, `email`, `telephone`, `epic_ser_id`, `uams_workday_id` or `gender` as a key name at any depth, in any case. |
+| `assertClinicalApiNoDeniedKeys($response)` | the payload holds a key named `email`, `telephone`, `fax`, `epic_ser_id`, `uams_workday_id`, `workday_universal_id`, `workday_employee_id`, `workday_contingent_worker_id` or `workday_student_id`, or ending in one of them after an underscore (`physician_email`), at any depth, in any case. |
 | `assertClinicalApiMatchesSnapshot($response, $path)` | a key is renamed, missing or added, or a value's type differs from the stored JSON file, naming each path. The types are `string`, `number` (JSON does not tell an integer from a float), `bool`, an object or a list. A changed value does not fail it, nor does a null or an empty list. |
 
 The first and third also run the denylist check. Each takes a response, read as the `data` of its envelope, or the payload as an array.
