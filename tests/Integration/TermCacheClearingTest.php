@@ -8,6 +8,8 @@ use Statamic\Events\TermSaved;
 use Statamic\Facades\Stache;
 use Statamic\Facades\Taxonomy;
 use Statamic\Facades\Term;
+use Statamic\Taxonomies\LocalizedTerm;
+use Statamic\Taxonomies\Taxonomy as TaxonomyInstance;
 use Statamic\Taxonomies\Term as TermInstance;
 use UAMSWeb\Aether\ClinicalApis\Listeners\ClearTermWatchingEndpointCaches;
 
@@ -32,6 +34,10 @@ beforeEach(function (): void {
 
     foreach (['fixture_terms', 'fixture_other_terms'] as $handle) {
         $taxonomy = Taxonomy::make($handle);
+        if (! $taxonomy instanceof TaxonomyInstance) {
+            throw new LogicException('Statamic made a taxonomy of another class.');
+        }
+
         $taxonomy->title($handle);
         $taxonomy->save();
     }
@@ -67,7 +73,7 @@ function termCacheClearingTerm(string $taxonomy, string $slug): TermInstance
 
     $term->taxonomy($taxonomy);
     $term->slug($slug);
-    $term->data(['title' => $slug]);
+    $term->set('title', $slug);
     $term->save();
 
     return $term;
@@ -92,6 +98,10 @@ it('rebuilds the response after a term in a watched taxonomy is saved or deleted
 
     // Rename it on the default site, through its localization
     $localized = $term->in('default');
+    if (! $localized instanceof LocalizedTerm) {
+        throw new LogicException('The term has no localization on the default site.');
+    }
+
     $localized->set('title', 'Localized');
     $localized->save();
     $calls[] = termCacheClearingCall();
@@ -114,14 +124,18 @@ it('keeps the response when a term in a taxonomy it does not watch changes', fun
     expect([$first, termCacheClearingCall()])->toBe([1, 1]);
 });
 
-it('ignores a term event that carries no term', function (string $class): void {
+it('ignores a term event that carries no term', function (): void {
     $first = termCacheClearingCall();
 
-    // Built without its constructor, which takes the term
-    $event = new ReflectionClass($class)->newInstanceWithoutConstructor();
-    $event->term = 'not a term';
+    // Built without their constructors, which take the term
+    $saved = new ReflectionClass(TermSaved::class)->newInstanceWithoutConstructor();
+    $saved->term = 'not a term';
 
-    app(ClearTermWatchingEndpointCaches::class)->handle($event);
+    $deleted = new ReflectionClass(TermDeleted::class)->newInstanceWithoutConstructor();
+    $deleted->term = null;
+
+    app(ClearTermWatchingEndpointCaches::class)->handle($saved);
+    app(ClearTermWatchingEndpointCaches::class)->handle($deleted);
 
     expect([$first, termCacheClearingCall()])->toBe([1, 1]);
-})->with([TermSaved::class, TermDeleted::class]);
+});

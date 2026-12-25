@@ -56,9 +56,9 @@ final class WordPressProviderEndpoints
                 throttlePerMinute: $rateLimit,
                 cacheTtl: 0,
                 watches: FindADocEndpoints::WATCHES,
-                watchesTaxonomies: FindADocEndpoints::WATCHES_TAXONOMIES,
                 envelope: false,
                 route: WordPressProviderPost::ROUTE,
+                watchesTaxonomies: FindADocEndpoints::WATCHES_TAXONOMIES,
             ),
             new EndpointDefinition(
                 key: self::SHOW,
@@ -70,9 +70,9 @@ final class WordPressProviderEndpoints
                 throttlePerMinute: $rateLimit,
                 cacheTtl: 0,
                 watches: FindADocEndpoints::WATCHES,
-                watchesTaxonomies: FindADocEndpoints::WATCHES_TAXONOMIES,
                 envelope: false,
                 route: WordPressProviderPost::ROUTE.'/{id}',
+                watchesTaxonomies: FindADocEndpoints::WATCHES_TAXONOMIES,
             ),
         ];
     }
