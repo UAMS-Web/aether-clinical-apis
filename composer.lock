@@ -9627,16 +9627,16 @@
         },
         {
             "name": "uams-web/aether-clinical",
-            "version": "v0.25.0",
+            "version": "v0.25.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/UAMS-Web/aether-clinical.git",
-                "reference": "2c42f8ad7cefcaa084f1c8011aa66776a9588e82"
+                "reference": "be9515eadeed8243f5d07cbf9e5ede749d177841"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/UAMS-Web/aether-clinical/zipball/2c42f8ad7cefcaa084f1c8011aa66776a9588e82",
-                "reference": "2c42f8ad7cefcaa084f1c8011aa66776a9588e82",
+                "url": "https://api.github.com/repos/UAMS-Web/aether-clinical/zipball/be9515eadeed8243f5d07cbf9e5ede749d177841",
+                "reference": "be9515eadeed8243f5d07cbf9e5ede749d177841",
                 "shasum": ""
             },
             "require": {
@@ -9709,8 +9709,8 @@
                 "issues": "https://github.com/UAMS-Web/aether-clinical/issues",
                 "source": "https://github.com/UAMS-Web/aether-clinical"
             },
-            "time": "2027-01-01T23:47:13+00:00",
-            "published-time": "2027-01-01T23:53:02+00:00"
+            "time": "2027-01-02T04:30:54+00:00",
+            "published-time": "2027-01-02T04:35:34+00:00"
         },
         {
             "name": "uams-web/aether-enums",
